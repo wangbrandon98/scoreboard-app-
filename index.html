@@ -695,9 +695,15 @@
         const awayScoreDisplay = isPre ? '-' : (away?.score ?? '-');
         const homeScoreDisplay = isPre ? '-' : (home?.score ?? '-');
 
-        const timeDisplay = isPre
-          ? new Date(ev.date).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-          : (comp?.broadcasts?.[0]?.names?.[0] || '');
+        const localDate = ev.date ? new Date(ev.date) : null;
+        const localTimeStr = localDate
+          ? localDate.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
+          : statusText;
+        const localDatePrefix = localDate && state.league === 'nfl'
+          ? `${localDate.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })} • `
+          : '';
+        const primaryStatusText = isPre ? `${localDatePrefix}${localTimeStr}` : statusText;
+        const broadcastDisplay = comp?.broadcasts?.[0]?.names?.[0] || '';
 
         return `
           <button onclick="openBoxScore('${ev.id}')" class="w-full text-left bg-court-900 hover:bg-court-850 border ${isFavGame ? 'border-amber-500/50' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all space-y-2.5 shadow-sm">
@@ -705,9 +711,9 @@
               <span class="flex items-center gap-1.5 ${isLive ? 'text-emerald-400 font-bold' : 'text-slate-400'}">
                 ${isLive ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-live-dot"></span>' : ''}
                 ${isFavGame ? '<span class="text-amber-400">★</span>' : ''}
-                ${statusText}
+                ${primaryStatusText}
               </span>
-              <span class="text-slate-400">${timeDisplay}</span>
+              <span class="text-slate-400">${broadcastDisplay}</span>
             </div>
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5 min-w-0">
