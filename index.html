@@ -187,10 +187,8 @@
           </button>
         </div>
 
-        <!-- Milestone Quick-Jumps -->
-        <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pt-0.5">
-          <div id="milestoneChips" class="flex items-center gap-1.5 shrink-0"></div>
-          <span class="text-[11px] text-slate-500 hidden md:inline shrink-0">Tip: Select any team above or in Standings to view its full season schedule</span>
+        <div class="hidden md:flex items-center justify-end pt-0.5">
+          <span class="text-[11px] text-slate-500">Tip: Select any team above or in Standings to pin as favorite or view its full season schedule</span>
         </div>
       </div>
 
@@ -344,13 +342,7 @@
         name: 'NBA',
         sport: 'basketball',
         league: 'nba',
-        conferences: ['Eastern', 'Western'],
-        milestones: [
-          { label: 'Opening Night', date: '2026-10-20' },
-          { label: 'Christmas Day', date: '2026-12-25' },
-          { label: 'All-Star', date: '2027-02-14' },
-          { label: 'Season Finale', date: '2027-04-11' }
-        ]
+        conferences: ['Eastern', 'Western']
       },
       nfl: {
         name: 'NFL',
@@ -395,8 +387,59 @@
       nbaSortCol: null,
       nbaSortDir: 'desc',
       autoRefresh: true,
-      refreshTimer: null
+      refreshTimer: null,
+      favoriteTeams: {
+        nba: localStorage.getItem('gameday_fav_nba') || null,
+        nfl: localStorage.getItem('gameday_fav_nfl') || null
+      }
     };
+
+    function getFavoriteTeamId() {
+      return state.favoriteTeams[state.league] || null;
+    }
+
+    function toggleFavoriteTeam(teamId) {
+      const idStr = String(teamId);
+      const current = getFavoriteTeamId();
+      if (current === idStr) {
+        state.favoriteTeams[state.league] = null;
+        localStorage.removeItem(`gameday_fav_${state.league}`);
+      } else {
+        state.favoriteTeams[state.league] = idStr;
+        localStorage.setItem(`gameday_fav_${state.league}`, idStr);
+      }
+
+      // Refresh visible UI pieces
+      populateTeamSelectDropdown();
+      if (state.currentView === 'scores') renderScoreboardCards();
+      if (state.currentView === 'standings') renderStandingsTable();
+      if (state.currentView === 'teamSchedule' && state.selectedTeamId === idStr) {
+        updateTeamHeroFavButton(idStr);
+      }
+    }
+
+    function formatDeviceLocalTime(isoDateStr) {
+      if (!isoDateStr) return 'Scheduled';
+      const dt = new Date(isoDateStr);
+      if (isNaN(dt.getTime())) return 'Scheduled';
+      return dt.toLocaleTimeString(undefined, {
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+    }
+
+    function formatDeviceLocalDateTime(isoDateStr) {
+      if (!isoDateStr) return 'Scheduled';
+      const dt = new Date(isoDateStr);
+      if (isNaN(dt.getTime())) return 'Scheduled';
+      return dt.toLocaleString(undefined, {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit'
+      });
+    }
 
     function getApiBase() {
       const cfg = LEAGUE_CONFIG[state.league];
@@ -446,9 +489,7 @@
 
       state.activeConference = LEAGUE_CONFIG[leagueKey].conferences[0];
       state.selectedTeamId = 'ALL';
-      if (isNba) {
-        renderMilestoneChips();
-      } else {
+      if (!isNba) {
         renderNflWeekControls();
       }
       await fetchTeamsList();
@@ -514,24 +555,36 @@
           .map(t => t.team)
           .sort((a, b) => a.displayName.localeCompare(b.displayName));
 
-        const selectEl = document.getElementById('globalTeamSelect');
-        const defaultLabel = state.league === 'nba' ? 'All NBA Teams (Daily)' : 'All NFL Teams (Weekly)';
-        selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>` +
-          state.teams.map(t => `<option value="${t.id}">${t.displayName} — Full Season</option>`).join('');
+        populateTeamSelectDropdown();
       } catch (err) {
         console.error('Error fetching teams:', err);
       }
     }
 
+    function populateTeamSelectDropdown() {
+      const selectEl = document.getElementById('globalTeamSelect');
+      if (!selectEl) return;
+      const favId = getFavoriteTeamId();
+      const defaultLabel = state.league === 'nba' ? 'All NBA Teams (Daily)' : 'All NFL Teams (Weekly)';
+
+      const sortedTeams = [...state.teams].sort((a, b) => {
+        const aFav = String(a.id) === String(favId);
+        const bFav = String(b.id) === String(favId);
+        if (aFav && !bFav) return -1;
+        if (!aFav && bFav) return 1;
+        return a.displayName.localeCompare(b.displayName);
+      });
+
+      selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>` +
+        sortedTeams.map(t => {
+          const isFav = String(t.id) === String(favId);
+          return `<option value="${t.id}">${isFav ? '★ ' : ''}${t.displayName} — Full Season</option>`;
+        }).join('');
+      selectEl.value = state.selectedTeamId || 'ALL';
+    }
+
     function renderMilestoneChips() {
-      const container = document.getElementById('milestoneChips');
-      const chips = LEAGUE_CONFIG.nba.milestones || [];
-      container.innerHTML = chips.map(c => `
-        <button onclick="setDateAndLoad('${c.date}')"
-          class="px-3 py-1.5 rounded-xl bg-court-850 hover:bg-court-800 border border-slate-700/70 text-[11px] font-semibold text-slate-300 whitespace-nowrap transition-colors">
-          ${c.label}
-        </button>
-      `).join('');
+      // Calendar shortcuts removed per user preference
     }
 
     function setDateAndLoad(isoDate) {
@@ -663,7 +716,7 @@
       const container = document.getElementById('gamesListContainer');
       if (state.events.length === 0) {
         const emptyHint = state.league === 'nba'
-          ? 'Use the arrows or milestone buttons above, or choose any team from the dropdown to view its full season schedule.'
+          ? 'Use the date arrows above, or choose any team from the dropdown to view its full season schedule.'
           : 'Use the week arrows or pills above, or choose any team from the dropdown to view its full season schedule.';
         container.innerHTML = `
           <div class="col-span-full bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
@@ -674,7 +727,17 @@
         return;
       }
 
-      container.innerHTML = state.events.map(ev => buildGameCardHtml(ev)).join('');
+      const favId = getFavoriteTeamId();
+      const sortedEvents = [...state.events].sort((a, b) => {
+        if (!favId) return 0;
+        const aHasFav = a.competitions?.[0]?.competitors?.some(c => String(c.team?.id) === String(favId));
+        const bHasFav = b.competitions?.[0]?.competitors?.some(c => String(c.team?.id) === String(favId));
+        if (aHasFav && !bHasFav) return -1;
+        if (!aHasFav && bHasFav) return 1;
+        return 0;
+      });
+
+      container.innerHTML = sortedEvents.map(ev => buildGameCardHtml(ev)).join('');
     }
 
     function buildGameCardHtml(ev) {
@@ -687,6 +750,8 @@
 
       const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
       const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
+      const favId = getFavoriteTeamId();
+      const isFavGame = favId && (String(away.team?.id) === String(favId) || String(home.team?.id) === String(favId));
 
       const awayScore = parseInt(away.score || '0', 10);
       const homeScore = parseInt(home.score || '0', 10);
@@ -694,21 +759,23 @@
       const homeWon = isPost && homeScore > awayScore;
 
       const broadcast = comp.broadcasts?.[0]?.names?.[0] || '';
+      const localTipoff = formatDeviceLocalTime(ev.date || comp.date);
       const statusBadge = isLive
         ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-live-dot"></span>${statusType.shortDetail || 'LIVE'}</span>`
         : isPost
         ? `<span class="text-[11px] font-bold text-slate-400">${statusType.shortDetail || 'FINAL'}</span>`
-        : `<span class="text-[11px] font-semibold text-orange-400">${statusType.shortDetail || 'Scheduled'}</span>`;
+        : `<span class="text-[11px] font-semibold text-orange-400">${localTipoff}</span>`;
 
       const renderTeamRow = (c, isWinner) => {
         const record = c.records?.[0]?.summary || '';
+        const isFav = favId && String(c.team?.id) === String(favId);
         const logo = c.team?.logo || `https://placehold.co/48x48/162036/94a3b8?text=${c.team?.abbreviation || 'TM'}`;
         return `
           <div class="flex items-center justify-between gap-2 py-1">
             <div class="flex items-center gap-2.5 min-w-0">
               <img src="${logo}" alt="${c.team?.abbreviation}" class="w-7 h-7 object-contain shrink-0" onerror="this.src='https://placehold.co/48x48/162036/94a3b8?text=TM'" />
               <div class="truncate">
-                <span class="text-sm font-bold ${isWinner ? 'text-white' : isPost ? 'text-slate-400' : 'text-slate-100'}">${c.team?.shortDisplayName || c.team?.displayName}</span>
+                <span class="text-sm font-bold ${isWinner ? 'text-white' : isPost ? 'text-slate-400' : 'text-slate-100'}">${isFav ? '<span class="text-amber-400 mr-1">★</span>' : ''}${c.team?.shortDisplayName || c.team?.displayName}</span>
                 <span class="ml-1.5 text-[11px] text-slate-500 font-mono">${record}</span>
               </div>
             </div>
@@ -721,9 +788,12 @@
 
       return `
         <button onclick="openBoxScore('${ev.id}')"
-          class="w-full text-left bg-court-900 hover:bg-court-850 active:scale-[0.99] border ${isLive ? 'border-red-500/40' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all shadow-md space-y-2">
+          class="w-full text-left bg-court-900 hover:bg-court-850 active:scale-[0.99] border ${isLive ? 'border-red-500/40' : isFavGame ? 'border-amber-500/50 ring-1 ring-amber-500/20' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all shadow-md space-y-2">
           <div class="flex items-center justify-between border-b border-slate-800/70 pb-2">
-            ${statusBadge}
+            <div class="flex items-center gap-2">
+              ${statusBadge}
+              ${isFavGame ? `<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400">★ FAV</span>` : ''}
+            </div>
             <span class="text-[11px] font-mono text-slate-400">${broadcast}</span>
           </div>
           <div class="space-y-1">
@@ -814,11 +884,14 @@
 
       const officials = (summary?.gameInfo?.officials || []).map(o => o.displayName).join(', ');
       const attendance = summary?.gameInfo?.attendance ? ` • Attendance: ${summary.gameInfo.attendance.toLocaleString()}` : '';
+      const localizedHeaderStatus = stateStr === 'pre'
+        ? formatDeviceLocalDateTime(comp.date || summary?.header?.competitions?.[0]?.date)
+        : (statusType.detail || 'Scheduled');
 
       const headerCard = `
         <div class="bg-court-900 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-lg">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-bold ${stateStr === 'in' ? 'text-red-400' : 'text-slate-400'}">${statusType.detail || 'Scheduled'}</span>
+            <span class="font-bold ${stateStr === 'in' ? 'text-red-400' : 'text-slate-400'}">${localizedHeaderStatus}</span>
             <span class="text-slate-400 font-mono">${summary?.gameInfo?.venue?.fullName || ''}${attendance}</span>
           </div>
 
@@ -1068,58 +1141,87 @@
     // =========================================================================
     async function loadStandings() {
       const container = document.getElementById('standingsContainer');
-      document.getElementById('standingsTitle').textContent = `${LEAGUE_CONFIG[state.league].name} Standings`;
+      const titleEl = document.getElementById('standingsTitle');
+      const tabsEl = document.getElementById('conferenceTabs');
+      if (!container || !titleEl || !tabsEl) return;
+
+      titleEl.textContent = `${LEAGUE_CONFIG[state.league].name} Standings`;
 
       const confs = LEAGUE_CONFIG[state.league].conferences;
-      document.getElementById('conferenceTabs').innerHTML = confs.map(c => `
+      tabsEl.innerHTML = confs.map(c => `
         <button onclick="setActiveConference('${c}')"
-          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.activeConference === c ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'}">
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.activeConference === c ? (state.league === 'nba' ? 'bg-orange-600 text-white' : 'bg-emerald-600 text-white') : 'text-slate-400 hover:text-white'}">
           ${c}
         </button>
       `).join('');
 
+      container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 animate-pulse">Loading ${LEAGUE_CONFIG[state.league].name} standings...</div>`;
+
       try {
         const cfg = LEAGUE_CONFIG[state.league];
         const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${cfg.sport}/${cfg.league}/standings`);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
-        state.standingsData = data?.children || [];
+        state.standingsData = Array.isArray(data?.children) ? data.children : [];
         renderStandingsTable();
       } catch (err) {
-        container.innerHTML = `<div class="p-6 text-center text-xs text-red-300">Unable to load standings feed.</div>`;
+        console.error('Error loading standings:', err);
+        container.innerHTML = `<div class="p-6 text-center text-xs text-red-300">Unable to load standings feed. Please try again.</div>`;
       }
     }
 
     function setActiveConference(confName) {
       state.activeConference = confName;
-      loadStandings();
+      if (state.standingsData.length > 0) {
+        const confs = LEAGUE_CONFIG[state.league].conferences;
+        const tabsEl = document.getElementById('conferenceTabs');
+        if (tabsEl) {
+          tabsEl.innerHTML = confs.map(c => `
+            <button onclick="setActiveConference('${c}')"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.activeConference === c ? (state.league === 'nba' ? 'bg-orange-600 text-white' : 'bg-emerald-600 text-white') : 'text-slate-400 hover:text-white'}">
+              ${c}
+            </button>
+          `).join('');
+        }
+        renderStandingsTable();
+      } else {
+        loadStandings();
+      }
     }
 
     function renderStandingsTable() {
       const container = document.getElementById('standingsContainer');
+      if (!container) return;
+
       const confObj = state.standingsData.find(c =>
-        c.name?.toLowerCase().includes(state.activeConference.toLowerCase()) ||
-        c.abbreviation?.toLowerCase() === state.activeConference.toLowerCase()
+        (c?.name || '').toLowerCase().includes((state.activeConference || '').toLowerCase()) ||
+        (c?.abbreviation || '').toLowerCase() === (state.activeConference || '').toLowerCase()
       ) || state.standingsData[0];
 
-      if (!confObj) {
+      if (!confObj || !confObj.standings || !Array.isArray(confObj.standings.entries)) {
         container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Standings not yet available.</div>`;
         return;
       }
 
-      const entries = confObj.standings?.entries || [];
+      const entries = confObj.standings.entries;
       const sorted = [...entries].sort((a, b) => {
-        const seedA = a.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
-        const seedB = b.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
+        const seedA = a?.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
+        const seedB = b?.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
         return seedA - seedB;
       });
 
       const getStat = (entry, names) => {
+        const stats = Array.isArray(entry?.stats) ? entry.stats : [];
         for (const n of names) {
-          const found = entry.stats?.find(s => s.name === n || s.abbreviation === n);
-          if (found) return found.displayValue;
+          const found = stats.find(s => s.name === n || s.abbreviation === n);
+          if (found && found.displayValue !== undefined && found.displayValue !== null) {
+            return found.displayValue;
+          }
         }
         return '-';
       };
+
+      const accentColor = state.league === 'nba' ? 'text-orange-400' : 'text-emerald-400';
 
       container.innerHTML = `
         <div class="overflow-x-auto">
@@ -1138,7 +1240,7 @@
             </thead>
             <tbody class="divide-y divide-slate-800/60 text-xs">
               ${sorted.map((entry, idx) => {
-                const t = entry.team;
+                const t = entry?.team || {};
                 const logo = t.logos?.[0]?.href || '';
                 const seed = idx + 1;
                 return `
@@ -1146,8 +1248,8 @@
                     <td class="sticky-col bg-court-900 py-2.5 px-3">
                       <div class="flex items-center gap-2">
                         <span class="w-4 text-[11px] font-mono text-slate-500">${seed}</span>
-                        <img src="${logo}" class="w-5 h-5 object-contain" onerror="this.style.display='none'" />
-                        <span class="font-bold text-slate-100">${t.shortDisplayName || t.displayName}</span>
+                        ${logo ? `<img src="${logo}" class="w-5 h-5 object-contain" onerror="this.style.display='none'" />` : ''}
+                        <span class="font-bold text-slate-100">${t.shortDisplayName || t.displayName || 'Team'}</span>
                       </div>
                     </td>
                     <td class="py-2.5 px-2.5 text-right font-mono font-bold text-white tabular-nums">${getStat(entry, ['wins', 'W'])}</td>
@@ -1156,7 +1258,7 @@
                     <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${state.league === 'nba' ? getStat(entry, ['gamesBehind', 'GB']) : getStat(entry, ['differential', 'DIFF'])}</td>
                     <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${getStat(entry, ['Home', 'HOME'])}</td>
                     <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${getStat(entry, ['Road', 'AWAY'])}</td>
-                    <td class="py-2.5 px-3 text-right font-mono font-semibold text-orange-400">${getStat(entry, ['streak', 'STRK'])}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-semibold ${accentColor}">${getStat(entry, ['streak', 'STRK'])}</td>
                   </tr>
                 `;
               }).join('')}
@@ -1192,6 +1294,7 @@
         const teamInfo = data?.team || {};
         state.teamScheduleEvents = data?.events || [];
 
+        const isFav = String(teamId) === String(getFavoriteTeamId());
         heroEl.innerHTML = `
           <div class="flex items-center gap-3">
             <img src="${teamInfo.logo || ''}" class="w-11 h-11 object-contain" onerror="this.style.display='none'" />
@@ -1200,15 +1303,30 @@
               <p class="text-xs font-mono text-slate-400">${teamInfo.recordSummary || ''} • ${teamInfo.standingSummary || ''}</p>
             </div>
           </div>
-          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-court-850 border border-slate-700 text-slate-300">
-            ${state.teamScheduleEvents.length} Games
-          </span>
+          <div class="flex items-center gap-2">
+            <button id="teamHeroFavBtn" onclick="toggleFavoriteTeam('${teamId}')"
+              class="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-colors ${isFav ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-court-850 border-slate-700 text-slate-300 hover:border-amber-500/50 hover:text-amber-300'}">
+              <span>${isFav ? '★' : '☆'}</span>
+              <span class="hidden sm:inline">${isFav ? 'Favorite' : 'Set Favorite'}</span>
+            </button>
+            <span class="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-court-850 border border-slate-700 text-slate-300">
+              ${state.teamScheduleEvents.length} Games
+            </span>
+          </div>
         `;
 
         setTeamScheduleFilter('ALL');
       } catch (err) {
         listEl.innerHTML = `<div class="col-span-full bg-court-900 border border-red-900/50 rounded-2xl p-6 text-center text-xs text-red-300">Unable to load franchise schedule.</div>`;
       }
+    }
+
+    function updateTeamHeroFavButton(teamId) {
+      const btn = document.getElementById('teamHeroFavBtn');
+      if (!btn) return;
+      const isFav = String(teamId) === String(getFavoriteTeamId());
+      btn.className = `inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1.5 rounded-lg border transition-colors ${isFav ? 'bg-amber-500/20 border-amber-500/50 text-amber-300' : 'bg-court-850 border-slate-700 text-slate-300 hover:border-amber-500/50 hover:text-amber-300'}`;
+      btn.innerHTML = `<span>${isFav ? '★' : '☆'}</span><span class="hidden sm:inline">${isFav ? 'Favorite' : 'Set Favorite'}</span>`;
     }
 
     function setTeamScheduleFilter(filter) {
@@ -1270,7 +1388,7 @@
                 </span>
                 <span class="text-xs font-mono font-bold text-white tabular-nums">${myScore}-${oppScore}</span>
               ` : `
-                <span class="text-[11px] font-mono text-slate-400">${statusType.shortDetail || 'TBD'}</span>
+                <span class="text-[11px] font-mono text-slate-400">${formatDeviceLocalTime(ev.date || comp.date)}</span>
               `}
             </div>
           </button>
