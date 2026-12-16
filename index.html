@@ -133,21 +133,33 @@
           <span id="liveRefreshDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-live-dot"></span>
           <span id="liveRefreshLabel" class="text-emerald-400 font-bold">LIVE</span>
         </button>
-
-        <!-- Install / Download Mobile App Button -->
-        <button id="installAppBtn" onclick="openAppInstallModal()" title="Install or Download Mobile App"
-          class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-orange-600/20 hover:bg-orange-600/30 border border-orange-500/40 text-orange-300 transition-all">
-          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
-          </svg>
-          <span class="hidden sm:inline">App</span>
-        </button>
       </div>
     </div>
   </header>
 
   <!-- Main Content Container -->
-  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-24">
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-10">
+    <!-- Top Primary View Switcher (Daily/Weekly Slate vs Standings) -->
+    <nav aria-label="Primary View Switcher" class="mb-3 bg-court-900 border border-slate-800/80 rounded-2xl p-1.5 shadow-md">
+      <div class="grid grid-cols-2 gap-1.5">
+        <button onclick="switchPrimaryTab('scores')" id="navTabScores"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-orange-600 text-white shadow-sm transition-all">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+          </svg>
+          <span id="navTabScoresLabel">Daily Slate</span>
+        </button>
+
+        <button onclick="switchPrimaryTab('standings')" id="navTabStandings"
+          class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-400 hover:text-white transition-all">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <span>Standings</span>
+        </button>
+      </div>
+    </nav>
+
     <!-- VIEW 1: DAILY SLATE (NBA) / WEEKLY SLATE (NFL) -->
     <section id="viewScores" class="space-y-3">
       <!-- NBA Daily Date Controls -->
@@ -283,65 +295,10 @@
 
   </main>
 
-  <!-- Bottom Mobile Tab Bar (Daily Slate & Standings only — no separate Team Games tab) -->
-  <nav class="fixed bottom-0 inset-x-0 z-30 bg-court-900/95 backdrop-blur-md border-t border-slate-800/90 bottom-nav-safe">
-    <div class="max-w-6xl mx-auto grid grid-cols-2">
-      <button onclick="switchPrimaryTab('scores')" id="navTabScores"
-        class="flex flex-col items-center justify-center py-2.5 gap-1 text-orange-500 transition-colors">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-        </svg>
-        <span id="navTabScoresLabel" class="text-[11px] font-bold">Daily Slate</span>
-      </button>
-
-      <button onclick="switchPrimaryTab('standings')" id="navTabStandings"
-        class="flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
-        </svg>
-        <span class="text-[11px] font-bold">Standings</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- Install / Download App Modal -->
-  <div id="installModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
-    <div class="bg-court-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-white">Install Gameday Hub on Phone</h3>
-        <button onclick="closeAppInstallModal()" class="p-1.5 rounded-lg bg-court-850 text-slate-400 hover:text-white">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-        </button>
-      </div>
-
-      <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
-        <div class="p-3 rounded-xl bg-court-950 border border-slate-800 space-y-1">
-          <p class="font-bold text-orange-400">iPhone (Safari)</p>
-          <p>Tap the <span class="font-semibold text-white">Share</span> button at the bottom of Safari, then select <span class="font-semibold text-white">Add to Home Screen</span>.</p>
-        </div>
-        <div class="p-3 rounded-xl bg-court-950 border border-slate-800 space-y-1">
-          <p class="font-bold text-emerald-400">Android (Chrome)</p>
-          <p>Host via HTTPS (e.g. Netlify Drop or GitHub Pages), open in Chrome, tap <span class="font-semibold text-white">⋮ menu</span> and choose <span class="font-semibold text-white">Install app</span>.</p>
-        </div>
-      </div>
-
-      <div class="flex items-center gap-2 pt-1">
-        <button id="nativePromptBtn" onclick="triggerNativeInstallPrompt()" class="hidden flex-1 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold">
-          Install Now
-        </button>
-        <button onclick="downloadAppHtml()" class="flex-1 py-2.5 rounded-xl bg-court-850 hover:bg-court-800 border border-slate-700 text-slate-200 text-xs font-bold">
-          Download index.html
-        </button>
-      </div>
-    </div>
-  </div>
-
   <script>
     // =========================================================================
     // 1. PWA MANIFEST & APP ICON SETUP
     // =========================================================================
-    let deferredInstallPrompt = null;
-
     function setupPwaAssets() {
       try {
         const canvas = document.createElement('canvas');
@@ -377,35 +334,6 @@
       } catch (err) {
         console.warn('PWA setup skipped:', err);
       }
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const btn = document.getElementById('nativePromptBtn');
-      if (btn) btn.classList.remove('hidden');
-    });
-
-    function openAppInstallModal() {
-      document.getElementById('installModal').classList.remove('hidden');
-    }
-    function closeAppInstallModal() {
-      document.getElementById('installModal').classList.add('hidden');
-    }
-    async function triggerNativeInstallPrompt() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      closeAppInstallModal();
-    }
-    function downloadAppHtml() {
-      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
-      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'index.html';
-      a.click();
     }
 
     // =========================================================================
@@ -547,13 +475,13 @@
         if (state.standingsData.length === 0) loadStandings();
       }
 
-      const accentText = state.league === 'nba' ? 'text-orange-500' : 'text-emerald-400';
-      document.getElementById('navTabScores').className = tabName === 'scores'
-        ? `flex flex-col items-center justify-center py-2.5 gap-1 ${accentText} transition-colors`
-        : 'flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors';
-      document.getElementById('navTabStandings').className = tabName === 'standings'
-        ? `flex flex-col items-center justify-center py-2.5 gap-1 ${accentText} transition-colors`
-        : 'flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors';
+      const activeBtnClass = state.league === 'nba'
+        ? 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-orange-600 text-white shadow-sm transition-all'
+        : 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold bg-emerald-600 text-white shadow-sm transition-all';
+      const inactiveBtnClass = 'flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold text-slate-400 hover:text-white transition-all';
+
+      document.getElementById('navTabScores').className = tabName === 'scores' ? activeBtnClass : inactiveBtnClass;
+      document.getElementById('navTabStandings').className = tabName === 'standings' ? activeBtnClass : inactiveBtnClass;
 
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
