@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>NBA & NFL Gameday Hub — Live Box Scores, Schedules & Standings</title>
+
+  <!-- Progressive Web App (PWA) & Mobile Home-Screen Meta Tags -->
+  <meta name="application-name" content="Gameday Hub" />
+  <meta name="apple-mobile-web-app-title" content="Gameday Hub" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#070b14" />
+  <link id="pwaManifestLink" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            court: {
+              950: '#070b14',
+              900: '#0c1220',
+              850: '#11192b',
+              800: '#162036',
+              750: '#1d2942',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0c1220; }
+    ::-webkit-scrollbar-thumb { background: #253352; border-radius: 9999px; }
+
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+
+    @keyframes pulse-live {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.9); }
+    }
+    .animate-live-dot {
+      animation: pulse-live 1.5s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+
+    /* Native App Safe-Area Support */
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+      -webkit-tap-highlight-color: transparent;
+    }
+    .bottom-nav-safe {
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+    }
+  </style>
+</head>
+<body class="bg-court-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-30 bg-court-900/95 backdrop-blur-md border-b border-slate-800/80 shadow-lg">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Brand + League Switcher -->
+      <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5">
+          <div id="brandBadge" class="w-9 h-9 rounded-xl bg-gradient-to-br from-orange-500 to-red-600 flex items-center justify-center shadow-md shadow-orange-500/20 shrink-0">
+            <svg id="brandIconNba" class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M5.6 5.6c3.5 3.5 3.5 9.3 0 12.8M18.4 5.6c-3.5 3.5-3.5 9.3 0 12.8M2 12h20M12 2v20"/>
+            </svg>
+            <svg id="brandIconNfl" class="w-5 h-5 text-white hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <ellipse cx="12" cy="12" rx="9" ry="5.5" transform="rotate(-35 12 12)"/>
+              <path d="M8.5 14.5l7-5M10 11l1.5 2M12.5 9.2l1.5 2"/>
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="brandLeagueLabel" class="text-sm sm:text-base font-black tracking-tight text-orange-500">NBA</span>
+              <span class="text-sm sm:text-base font-extrabold tracking-tight text-white">GAMEDAY</span>
+              <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">2026–27</span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden sm:block">Live ESPN API Box Scores, Standings & Season Schedules</p>
+          </div>
+        </div>
+
+        <!-- League Pill Switcher -->
+        <div class="inline-flex rounded-xl bg-court-950 p-1 border border-slate-800">
+          <button id="leagueNbaBtn" onclick="setLeague('nba')" class="px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all bg-orange-600 text-white shadow-sm">
+            NBA
+          </button>
+          <button id="leagueNflBtn" onclick="setLeague('nfl')" class="px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all text-slate-400 hover:text-white">
+            NFL
+          </button>
+        </div>
+      </div>
+
+      <!-- Global Controls: Team Dropdown, Live Sync, Install App -->
+      <div class="flex items-center gap-2">
+        <!-- Franchise Selector Dropdown (Filters Daily Slate or Opens Full Team Season Schedule) -->
+        <div class="relative">
+          <select id="globalTeamSelect" onchange="handleGlobalTeamSelect(this.value)" aria-label="Select Franchise"
+            class="appearance-none bg-court-850 hover:bg-court-800 text-slate-200 text-xs font-semibold rounded-xl pl-3 pr-8 py-2 border border-slate-700/80 focus:outline-none focus:border-orange-500 transition-colors cursor-pointer max-w-[165px] sm:max-w-[230px]">
+            <option value="ALL">All NBA Teams (Daily)</option>
+          </select>
+          <svg class="w-4 h-4 text-slate-400 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </div>
+
+        <!-- Live Auto-Refresh Toggle -->
+        <button id="liveRefreshBtn" onclick="toggleAutoRefresh()" title="Auto-refresh live scores every 20 seconds"
+          class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-medium bg-court-850 border border-slate-700/80 text-slate-300 hover:border-slate-600 transition-all">
+          <span id="liveRefreshDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-live-dot"></span>
+          <span id="liveRefreshLabel" class="text-emerald-400 font-bold">LIVE</span>
+        </button>
+
+        <!-- Install / Download Mobile App Button -->
+        <button id="installAppBtn" onclick="openAppInstallModal()" title="Install or Download Mobile App"
+          class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-bold bg-orange-600/20 hover:bg-orange-600/30 border border-orange-500/40 text-orange-300 transition-all">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+          </svg>
+          <span class="hidden sm:inline">App</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 pt-3 pb-24">
+    <!-- VIEW 1: DAILY SLATE (NBA) / WEEKLY SLATE (NFL) -->
+    <section id="viewScores" class="space-y-3">
+      <!-- NBA Daily Date Controls -->
+      <div id="nbaDateControls" class="bg-court-900 border border-slate-800/80 rounded-2xl p-3 space-y-2.5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="shiftDate(-1)" aria-label="Previous Day"
+            class="w-10 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 flex items-center justify-center text-slate-200 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+
+          <div class="flex-1 flex flex-col items-center justify-center">
+            <input id="datePickerInput" type="date" onchange="handleDateInput(this.value)"
+              class="bg-transparent text-white font-extrabold text-sm sm:text-base text-center focus:outline-none cursor-pointer" />
+            <span id="dateSubLabel" class="text-[11px] text-slate-400 font-medium">Loading date...</span>
+          </div>
+
+          <button onclick="jumpToToday()"
+            class="px-3 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 text-xs font-bold text-orange-400 transition-all">
+            Today
+          </button>
+
+          <button onclick="shiftDate(1)" aria-label="Next Day"
+            class="w-10 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 flex items-center justify-center text-slate-200 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Milestone Quick-Jumps -->
+        <div class="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar pt-0.5">
+          <div id="milestoneChips" class="flex items-center gap-1.5 shrink-0"></div>
+          <span class="text-[11px] text-slate-500 hidden md:inline shrink-0">Tip: Select any team above or in Standings to view its full season schedule</span>
+        </div>
+      </div>
+
+      <!-- NFL Week Controls -->
+      <div id="nflWeekControls" class="hidden bg-court-900 border border-slate-800/80 rounded-2xl p-3 space-y-2.5 shadow-md">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="shiftNflWeek(-1)" aria-label="Previous Week"
+            class="w-10 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 flex items-center justify-center text-slate-200 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+
+          <div class="flex-1 flex flex-col items-center justify-center">
+            <select id="nflWeekSelect" onchange="handleNflWeekChange(this.value)" aria-label="Select NFL Week"
+              class="bg-court-900 text-white font-extrabold text-sm sm:text-base text-center focus:outline-none cursor-pointer">
+            </select>
+            <span id="nflWeekSubLabel" class="text-[11px] text-slate-400 font-medium">2026–27 NFL Season</span>
+          </div>
+
+          <button onclick="jumpToCurrentNflWeek()"
+            class="px-3 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 text-xs font-bold text-emerald-400 transition-all">
+            Current
+          </button>
+
+          <button onclick="shiftNflWeek(1)" aria-label="Next Week"
+            class="w-10 h-10 rounded-xl bg-court-850 hover:bg-court-800 active:scale-95 border border-slate-700/70 flex items-center justify-center text-slate-200 transition-all">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <!-- Horizontal Scrollable NFL Week Pills -->
+        <div id="nflWeekPills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5"></div>
+      </div>
+
+      <!-- Games Grid -->
+      <div id="gamesListContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 2: STANDINGS -->
+    <section id="viewStandings" class="hidden space-y-3">
+      <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 id="standingsTitle" class="text-base font-extrabold text-white">NBA Standings</h2>
+          <p class="text-[11px] text-slate-400">Tap any team row to open its full season list of games</p>
+        </div>
+        <div id="conferenceTabs" class="inline-flex rounded-xl bg-court-950 p-1 border border-slate-800">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <div id="standingsContainer" class="bg-court-900 border border-slate-800/80 rounded-2xl overflow-hidden shadow-lg">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 3: FRANCHISE FULL SEASON SCHEDULE (Opened via Team Dropdown or Standings Click) -->
+    <section id="viewTeamSchedule" class="hidden space-y-3">
+      <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-3.5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <button onclick="exitTeamScheduleView()"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-court-850 hover:bg-court-800 border border-slate-700 text-xs font-bold text-slate-200 transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+            <span>All Teams</span>
+          </button>
+          <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Full Season Schedule</span>
+        </div>
+
+        <!-- Team Summary Banner -->
+        <div id="teamHeroBanner" class="flex items-center justify-between bg-court-950/80 border border-slate-800/80 rounded-xl p-3">
+          <!-- Populated dynamically -->
+        </div>
+
+        <!-- Status Filter Pills -->
+        <div class="grid grid-cols-3 gap-1.5 bg-court-950 p-1 rounded-xl border border-slate-800">
+          <button onclick="setTeamScheduleFilter('ALL')" id="tsFilterAll" class="py-1.5 rounded-lg text-xs font-bold bg-orange-600 text-white">All Games</button>
+          <button onclick="setTeamScheduleFilter('FINAL')" id="tsFilterFinal" class="py-1.5 rounded-lg text-xs font-bold text-slate-400">Completed</button>
+          <button onclick="setTeamScheduleFilter('UPCOMING')" id="tsFilterUpcoming" class="py-1.5 rounded-lg text-xs font-bold text-slate-400">Upcoming</button>
+        </div>
+      </div>
+
+      <div id="teamScheduleList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+    <!-- VIEW 4: FULL BOX SCORE / MATCHUP SHEET -->
+    <section id="viewBoxScore" class="hidden space-y-3">
+      <div class="flex items-center justify-between">
+        <button onclick="closeBoxScore()"
+          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-court-900 hover:bg-court-800 border border-slate-800 text-xs font-bold text-slate-200 active:scale-95 transition-all">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M15 19l-7-7 7-7"/></svg>
+          <span>Back</span>
+        </button>
+        <span class="text-[11px] font-mono text-slate-400">OFFICIAL ESPN BOX SCORE</span>
+      </div>
+
+      <div id="boxScoreContent" class="space-y-3">
+        <!-- Populated dynamically -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Mobile Tab Bar (Daily Slate & Standings only — no separate Team Games tab) -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-court-900/95 backdrop-blur-md border-t border-slate-800/90 bottom-nav-safe">
+    <div class="max-w-6xl mx-auto grid grid-cols-2">
+      <button onclick="switchPrimaryTab('scores')" id="navTabScores"
+        class="flex flex-col items-center justify-center py-2.5 gap-1 text-orange-500 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+        </svg>
+        <span id="navTabScoresLabel" class="text-[11px] font-bold">Daily Slate</span>
+      </button>
+
+      <button onclick="switchPrimaryTab('standings')" id="navTabStandings"
+        class="flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+        </svg>
+        <span class="text-[11px] font-bold">Standings</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Install / Download App Modal -->
+  <div id="installModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-3">
+    <div class="bg-court-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white">Install Gameday Hub on Phone</h3>
+        <button onclick="closeAppInstallModal()" class="p-1.5 rounded-lg bg-court-850 text-slate-400 hover:text-white">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+        <div class="p-3 rounded-xl bg-court-950 border border-slate-800 space-y-1">
+          <p class="font-bold text-orange-400">iPhone (Safari)</p>
+          <p>Tap the <span class="font-semibold text-white">Share</span> button at the bottom of Safari, then select <span class="font-semibold text-white">Add to Home Screen</span>.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-court-950 border border-slate-800 space-y-1">
+          <p class="font-bold text-emerald-400">Android (Chrome)</p>
+          <p>Host via HTTPS (e.g. Netlify Drop or GitHub Pages), open in Chrome, tap <span class="font-semibold text-white">⋮ menu</span> and choose <span class="font-semibold text-white">Install app</span>.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 pt-1">
+        <button id="nativePromptBtn" onclick="triggerNativeInstallPrompt()" class="hidden flex-1 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-xs font-extrabold">
+          Install Now
+        </button>
+        <button onclick="downloadAppHtml()" class="flex-1 py-2.5 rounded-xl bg-court-850 hover:bg-court-800 border border-slate-700 text-slate-200 text-xs font-bold">
+          Download index.html
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PWA MANIFEST & APP ICON SETUP
+    // =========================================================================
+    let deferredInstallPrompt = null;
+
+    function setupPwaAssets() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512;
+        canvas.height = 512;
+        const ctx = canvas.getContext('2d');
+
+        const grad = ctx.createLinearGradient(0, 0, 512, 512);
+        grad.addColorStop(0, '#f97316');
+        grad.addColorStop(1, '#dc2626');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.roundRect(0, 0, 512, 512, 112);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 170px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('GD', 256, 235);
+
+        ctx.font = '700 44px Inter, system-ui, sans-serif';
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillText('LIVE SCORES', 256, 365);
+
+        const iconUrl = canvas.toDataURL('image/png');
+        document.getElementById('appleTouchIconLink').href = iconUrl;
+
+        const manifest = {
+          name: 'Gameday Hub — NBA & NFL Live Box Scores',
+          short_name: 'Gameday Hub',
+          description: 'Live NBA & NFL Box Scores, Schedules & Standings',
+          start_url: window.location.href,
+          scope: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
+          display: 'standalone',
+          orientation: 'portrait',
+          background_color: '#070b14',
+          theme_color: '#070b14',
+          icons: [
+            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
+          ]
+        };
+        const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
+        document.getElementById('pwaManifestLink').href = manifestDataUrl;
+
+        // Register a lightweight inline Service Worker (required by Chrome for full PWA Install prompt)
+        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+          const swCode = `
+            self.addEventListener('install', (e) => self.skipWaiting());
+            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', (e) => {});
+          `;
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+      } catch (err) {
+        console.warn('PWA setup skipped:', err);
+      }
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('nativePromptBtn');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    function openAppInstallModal() {
+      document.getElementById('installModal').classList.remove('hidden');
+    }
+    function closeAppInstallModal() {
+      document.getElementById('installModal').classList.add('hidden');
+    }
+    async function triggerNativeInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      closeAppInstallModal();
+    }
+    function downloadAppHtml() {
+      const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'index.html';
+      a.click();
+    }
+
+    // =========================================================================
+    // 2. STATE & ESPN API CONFIGURATION
+    // =========================================================================
+    const LEAGUE_CONFIG = {
+      nba: {
+        name: 'NBA',
+        sport: 'basketball',
+        league: 'nba',
+        conferences: ['Eastern', 'Western'],
+        milestones: [
+          { label: 'Opening Night', date: '2026-10-20' },
+          { label: 'Christmas Day', date: '2026-12-25' },
+          { label: 'All-Star', date: '2027-02-14' },
+          { label: 'Season Finale', date: '2027-04-11' }
+        ]
+      },
+      nfl: {
+        name: 'NFL',
+        sport: 'football',
+        league: 'nfl',
+        conferences: ['AFC', 'NFC'],
+        weeks: [
+          { id: '1-1', seasontype: 1, week: 1, short: 'Pre 1', label: 'Preseason Week 1' },
+          { id: '1-2', seasontype: 1, week: 2, short: 'Pre 2', label: 'Preseason Week 2' },
+          { id: '1-3', seasontype: 1, week: 3, short: 'Pre 3', label: 'Preseason Week 3' },
+          ...Array.from({ length: 18 }, (_, i) => ({
+            id: `2-${i + 1}`,
+            seasontype: 2,
+            week: i + 1,
+            short: `Wk ${i + 1}`,
+            label: `Week ${i + 1}`
+          })),
+          { id: '3-1', seasontype: 3, week: 1, short: 'Wild Card', label: 'Wild Card Round' },
+          { id: '3-2', seasontype: 3, week: 2, short: 'Divisional', label: 'Divisional Round' },
+          { id: '3-3', seasontype: 3, week: 3, short: 'Conf Champ', label: 'Conference Championships' },
+          { id: '3-5', seasontype: 3, week: 5, short: 'Super Bowl', label: 'Super Bowl LXI' }
+        ]
+      }
+    };
+
+    const state = {
+      league: 'nba',
+      currentView: 'scores', // 'scores' | 'standings' | 'teamSchedule' | 'boxScore'
+      previousView: 'scores',
+      selectedDate: getLocalTodayIso(),
+      selectedNflWeekId: null, // null = auto-detect current week from ESPN
+      events: [],
+      teams: [],
+      selectedTeamId: 'ALL',
+      teamScheduleEvents: [],
+      teamScheduleFilter: 'ALL',
+      standingsData: [],
+      activeConference: 'Eastern',
+      activeGameId: null,
+      activeBoxTeamIdx: 0,
+      activeNflStatIdx: 0,
+      nbaSortCol: null,
+      nbaSortDir: 'desc',
+      autoRefresh: true,
+      refreshTimer: null
+    };
+
+    function getApiBase() {
+      const cfg = LEAGUE_CONFIG[state.league];
+      return `https://site.api.espn.com/apis/site/v2/sports/${cfg.sport}/${cfg.league}`;
+    }
+
+    function getLocalTodayIso() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function isoToEspnDate(iso) {
+      return iso.replace(/-/g, '');
+    }
+
+    function formatFriendlyDate(iso) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      return dt.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+    }
+
+    // =========================================================================
+    // 3. LEAGUE & VIEW NAVIGATION
+    // =========================================================================
+    async function setLeague(leagueKey) {
+      if (state.league === leagueKey && state.teams.length > 0) return;
+      state.league = leagueKey;
+      const isNba = leagueKey === 'nba';
+
+      document.getElementById('brandLeagueLabel').textContent = isNba ? 'NBA' : 'NFL';
+      document.getElementById('brandLeagueLabel').className = `text-sm sm:text-base font-black tracking-tight ${isNba ? 'text-orange-500' : 'text-emerald-400'}`;
+      document.getElementById('brandBadge').className = `w-9 h-9 rounded-xl bg-gradient-to-br ${isNba ? 'from-orange-500 to-red-600 shadow-orange-500/20' : 'from-emerald-500 to-teal-700 shadow-emerald-500/20'} flex items-center justify-center shadow-md shrink-0`;
+      document.getElementById('brandIconNba').classList.toggle('hidden', !isNba);
+      document.getElementById('brandIconNfl').classList.toggle('hidden', isNba);
+
+      document.getElementById('leagueNbaBtn').className = isNba
+        ? 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all bg-orange-600 text-white shadow-sm'
+        : 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all text-slate-400 hover:text-white';
+      document.getElementById('leagueNflBtn').className = !isNba
+        ? 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all bg-emerald-600 text-white shadow-sm'
+        : 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all text-slate-400 hover:text-white';
+
+      // Toggle NBA Daily Controls vs NFL Weekly Controls
+      document.getElementById('nbaDateControls').classList.toggle('hidden', !isNba);
+      document.getElementById('nflWeekControls').classList.toggle('hidden', isNba);
+      document.getElementById('navTabScoresLabel').textContent = isNba ? 'Daily Slate' : 'Weekly Slate';
+
+      state.activeConference = LEAGUE_CONFIG[leagueKey].conferences[0];
+      state.selectedTeamId = 'ALL';
+      if (isNba) {
+        renderMilestoneChips();
+      } else {
+        renderNflWeekControls();
+      }
+      await fetchTeamsList();
+      switchPrimaryTab('scores');
+      await Promise.all([loadScoreboard(), loadStandings()]);
+    }
+
+    function showOnlySection(sectionId) {
+      ['viewScores', 'viewStandings', 'viewTeamSchedule', 'viewBoxScore'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== sectionId);
+      });
+    }
+
+    function switchPrimaryTab(tabName) {
+      state.currentView = tabName;
+      state.activeGameId = null;
+
+      if (tabName === 'scores') {
+        state.selectedTeamId = 'ALL';
+        document.getElementById('globalTeamSelect').value = 'ALL';
+        showOnlySection('viewScores');
+      } else if (tabName === 'standings') {
+        showOnlySection('viewStandings');
+        if (state.standingsData.length === 0) loadStandings();
+      }
+
+      const accentText = state.league === 'nba' ? 'text-orange-500' : 'text-emerald-400';
+      document.getElementById('navTabScores').className = tabName === 'scores'
+        ? `flex flex-col items-center justify-center py-2.5 gap-1 ${accentText} transition-colors`
+        : 'flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors';
+      document.getElementById('navTabStandings').className = tabName === 'standings'
+        ? `flex flex-col items-center justify-center py-2.5 gap-1 ${accentText} transition-colors`
+        : 'flex flex-col items-center justify-center py-2.5 gap-1 text-slate-400 hover:text-slate-200 transition-colors';
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function handleGlobalTeamSelect(teamId) {
+      state.selectedTeamId = teamId;
+      if (teamId === 'ALL') {
+        switchPrimaryTab('scores');
+        renderScoreboardCards();
+      } else {
+        openTeamSchedule(teamId);
+      }
+    }
+
+    function exitTeamScheduleView() {
+      state.selectedTeamId = 'ALL';
+      document.getElementById('globalTeamSelect').value = 'ALL';
+      switchPrimaryTab('scores');
+    }
+
+    // =========================================================================
+    // 4. TEAMS DIRECTORY & MILESTONE CHIPS
+    // =========================================================================
+    async function fetchTeamsList() {
+      try {
+        const res = await fetch(`${getApiBase()}/teams?limit=50`);
+        const data = await res.json();
+        const rawTeams = data?.sports?.[0]?.leagues?.[0]?.teams || [];
+        state.teams = rawTeams
+          .map(t => t.team)
+          .sort((a, b) => a.displayName.localeCompare(b.displayName));
+
+        const selectEl = document.getElementById('globalTeamSelect');
+        const defaultLabel = state.league === 'nba' ? 'All NBA Teams (Daily)' : 'All NFL Teams (Weekly)';
+        selectEl.innerHTML = `<option value="ALL">${defaultLabel}</option>` +
+          state.teams.map(t => `<option value="${t.id}">${t.displayName} — Full Season</option>`).join('');
+      } catch (err) {
+        console.error('Error fetching teams:', err);
+      }
+    }
+
+    function renderMilestoneChips() {
+      const container = document.getElementById('milestoneChips');
+      const chips = LEAGUE_CONFIG.nba.milestones || [];
+      container.innerHTML = chips.map(c => `
+        <button onclick="setDateAndLoad('${c.date}')"
+          class="px-3 py-1.5 rounded-xl bg-court-850 hover:bg-court-800 border border-slate-700/70 text-[11px] font-semibold text-slate-300 whitespace-nowrap transition-colors">
+          ${c.label}
+        </button>
+      `).join('');
+    }
+
+    function setDateAndLoad(isoDate) {
+      if (!isoDate) return;
+      state.selectedDate = isoDate;
+      const picker = document.getElementById('datePickerInput');
+      const subLabel = document.getElementById('dateSubLabel');
+      if (picker) picker.value = isoDate;
+      if (subLabel) subLabel.textContent = formatFriendlyDate(isoDate);
+      loadScoreboard();
+    }
+
+    function handleDateInput(val) {
+      if (val) setDateAndLoad(val);
+    }
+
+    function shiftDate(deltaDays) {
+      const [y, m, d] = state.selectedDate.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() + deltaDays);
+      const nextIso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      setDateAndLoad(nextIso);
+    }
+
+    function jumpToToday() {
+      setDateAndLoad(getLocalTodayIso());
+    }
+
+    function renderNflWeekControls() {
+      const weeks = LEAGUE_CONFIG.nfl.weeks;
+      const selectEl = document.getElementById('nflWeekSelect');
+      selectEl.innerHTML = weeks.map(w =>
+        `<option value="${w.id}" ${w.id === state.selectedNflWeekId ? 'selected' : ''}>${w.label}</option>`
+      ).join('');
+
+      const pillsEl = document.getElementById('nflWeekPills');
+      pillsEl.innerHTML = weeks.map(w => {
+        const isSelected = w.id === state.selectedNflWeekId;
+        return `
+          <button onclick="handleNflWeekChange('${w.id}')" data-week-id="${w.id}"
+            class="px-3 py-1.5 rounded-xl text-[11px] font-bold whitespace-nowrap transition-all ${
+              isSelected
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'bg-court-850 hover:bg-court-800 border border-slate-700/70 text-slate-300'
+            }">
+            ${w.short}
+          </button>
+        `;
+      }).join('');
+
+      const activePill = pillsEl.querySelector(`[data-week-id="${state.selectedNflWeekId}"]`);
+      if (activePill) {
+        activePill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+    }
+
+    function handleNflWeekChange(weekId) {
+      state.selectedNflWeekId = weekId;
+      renderNflWeekControls();
+      loadScoreboard();
+    }
+
+    function shiftNflWeek(delta) {
+      const weeks = LEAGUE_CONFIG.nfl.weeks;
+      const idx = weeks.findIndex(w => w.id === state.selectedNflWeekId);
+      const nextIdx = Math.max(0, Math.min(weeks.length - 1, (idx === -1 ? 3 : idx) + delta));
+      handleNflWeekChange(weeks[nextIdx].id);
+    }
+
+    function jumpToCurrentNflWeek() {
+      state.selectedNflWeekId = null;
+      loadScoreboard();
+    }
+
+    async function loadScoreboard(silent = false) {
+      const container = document.getElementById('gamesListContainer');
+      if (!silent) {
+        container.innerHTML = Array(6).fill(0).map(() => `
+          <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-4 animate-pulse space-y-3">
+            <div class="h-3 w-24 bg-slate-800 rounded"></div>
+            <div class="h-7 bg-slate-800 rounded"></div>
+            <div class="h-7 bg-slate-800 rounded"></div>
+          </div>
+        `).join('');
+      }
+
+      try {
+        let url = '';
+        if (state.league === 'nba') {
+          const espnDate = isoToEspnDate(state.selectedDate);
+          url = `${getApiBase()}/scoreboard?dates=${espnDate}`;
+        } else {
+          if (state.selectedNflWeekId) {
+            const [seasontype, week] = state.selectedNflWeekId.split('-');
+            url = `${getApiBase()}/scoreboard?seasontype=${seasontype}&week=${week}`;
+          } else {
+            url = `${getApiBase()}/scoreboard`;
+          }
+        }
+
+        const res = await fetch(url);
+        const data = await res.json();
+        state.events = data?.events || [];
+
+        if (state.league === 'nfl') {
+          const apiSeasonType = data?.season?.type || 2;
+          const apiWeek = data?.week?.number || 1;
+          const detectedId = `${apiSeasonType}-${apiWeek}`;
+          if (!state.selectedNflWeekId) {
+            state.selectedNflWeekId = detectedId;
+            renderNflWeekControls();
+          }
+          const matchedWeek = LEAGUE_CONFIG.nfl.weeks.find(w => w.id === state.selectedNflWeekId);
+          document.getElementById('nflWeekSubLabel').textContent =
+            `${matchedWeek ? matchedWeek.label : `Week ${apiWeek}`} • ${state.events.length} Games`;
+        }
+
+        renderScoreboardCards();
+      } catch (err) {
+        container.innerHTML = `
+          <div class="col-span-full bg-court-900 border border-red-900/50 rounded-2xl p-6 text-center text-sm text-red-300">
+            Unable to connect to ESPN ${LEAGUE_CONFIG[state.league].name} scoreboard API. Please check your connection and try again.
+          </div>
+        `;
+      }
+    }
+
+    function renderScoreboardCards() {
+      const container = document.getElementById('gamesListContainer');
+      if (state.events.length === 0) {
+        const emptyHint = state.league === 'nba'
+          ? 'Use the arrows or milestone buttons above, or choose any team from the dropdown to view its full season schedule.'
+          : 'Use the week arrows or pills above, or choose any team from the dropdown to view its full season schedule.';
+        container.innerHTML = `
+          <div class="col-span-full bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center space-y-2">
+            <p class="text-sm font-bold text-slate-200">No ${LEAGUE_CONFIG[state.league].name} Games Scheduled for This ${state.league === 'nba' ? 'Date' : 'Week'}</p>
+            <p class="text-xs text-slate-400">${emptyHint}</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = state.events.map(ev => buildGameCardHtml(ev)).join('');
+    }
+
+    function buildGameCardHtml(ev) {
+      const comp = ev.competitions?.[0];
+      if (!comp) return '';
+      const statusType = comp.status?.type || {};
+      const stateStr = statusType.state; // 'pre' | 'in' | 'post'
+      const isLive = stateStr === 'in';
+      const isPost = stateStr === 'post';
+
+      const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
+      const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
+
+      const awayScore = parseInt(away.score || '0', 10);
+      const homeScore = parseInt(home.score || '0', 10);
+      const awayWon = isPost && awayScore > homeScore;
+      const homeWon = isPost && homeScore > awayScore;
+
+      const broadcast = comp.broadcasts?.[0]?.names?.[0] || '';
+      const statusBadge = isLive
+        ? `<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-red-500/15 text-red-400 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-live-dot"></span>${statusType.shortDetail || 'LIVE'}</span>`
+        : isPost
+        ? `<span class="text-[11px] font-bold text-slate-400">${statusType.shortDetail || 'FINAL'}</span>`
+        : `<span class="text-[11px] font-semibold text-orange-400">${statusType.shortDetail || 'Scheduled'}</span>`;
+
+      const renderTeamRow = (c, isWinner) => {
+        const record = c.records?.[0]?.summary || '';
+        const logo = c.team?.logo || `https://placehold.co/48x48/162036/94a3b8?text=${c.team?.abbreviation || 'TM'}`;
+        return `
+          <div class="flex items-center justify-between gap-2 py-1">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${logo}" alt="${c.team?.abbreviation}" class="w-7 h-7 object-contain shrink-0" onerror="this.src='https://placehold.co/48x48/162036/94a3b8?text=TM'" />
+              <div class="truncate">
+                <span class="text-sm font-bold ${isWinner ? 'text-white' : isPost ? 'text-slate-400' : 'text-slate-100'}">${c.team?.shortDisplayName || c.team?.displayName}</span>
+                <span class="ml-1.5 text-[11px] text-slate-500 font-mono">${record}</span>
+              </div>
+            </div>
+            <span class="text-base font-extrabold tabular-nums font-mono ${isWinner ? 'text-white' : isPost ? 'text-slate-400' : 'text-slate-200'}">
+              ${stateStr === 'pre' ? '—' : c.score}
+            </span>
+          </div>
+        `;
+      };
+
+      return `
+        <button onclick="openBoxScore('${ev.id}')"
+          class="w-full text-left bg-court-900 hover:bg-court-850 active:scale-[0.99] border ${isLive ? 'border-red-500/40' : 'border-slate-800/80'} rounded-2xl p-3.5 transition-all shadow-md space-y-2">
+          <div class="flex items-center justify-between border-b border-slate-800/70 pb-2">
+            ${statusBadge}
+            <span class="text-[11px] font-mono text-slate-400">${broadcast}</span>
+          </div>
+          <div class="space-y-1">
+            ${renderTeamRow(away, awayWon)}
+            ${renderTeamRow(home, homeWon)}
+          </div>
+          <div class="pt-1 flex items-center justify-between text-[11px] text-slate-400">
+            <span class="truncate">${comp.venue?.fullName || ''}</span>
+            <span class="font-bold text-orange-400 shrink-0">${stateStr === 'pre' ? 'Matchup →' : 'Box Score →'}</span>
+          </div>
+        </button>
+      `;
+    }
+
+    // =========================================================================
+    // 6. FULL BOX SCORE & PRE-GAME MATCHUP VIEW (NO BETTING OR PREDICTIONS)
+    // =========================================================================
+    async function openBoxScore(eventId) {
+      state.previousView = state.currentView;
+      state.currentView = 'boxScore';
+      state.activeGameId = eventId;
+      state.activeBoxTeamIdx = 0;
+      state.activeNflStatIdx = 0;
+      state.nbaSortCol = null;
+
+      showOnlySection('viewBoxScore');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      await refreshActiveBoxScore(false);
+    }
+
+    function closeBoxScore() {
+      state.activeGameId = null;
+      const prev = state.previousView || 'scores';
+      state.currentView = prev;
+      if (prev === 'scores') showOnlySection('viewScores');
+      else if (prev === 'standings') showOnlySection('viewStandings');
+      else if (prev === 'teamSchedule') showOnlySection('viewTeamSchedule');
+    }
+
+    async function refreshActiveBoxScore(silent = false) {
+      if (!state.activeGameId) return;
+      const container = document.getElementById('boxScoreContent');
+      if (!silent) {
+        container.innerHTML = `
+          <div class="bg-court-900 border border-slate-800 rounded-2xl p-8 text-center text-xs text-slate-400 animate-pulse">
+            Loading official ESPN box score & matchup details...
+          </div>
+        `;
+      }
+
+      try {
+        const res = await fetch(`${getApiBase()}/summary?event=${state.activeGameId}`);
+        const summary = await res.json();
+        renderBoxScoreSheet(summary);
+      } catch (err) {
+        container.innerHTML = `
+          <div class="bg-court-900 border border-red-900/50 rounded-2xl p-6 text-center text-xs text-red-300">
+            Failed to load game summary. Tap Back and try again.
+          </div>
+        `;
+      }
+    }
+
+    function renderBoxScoreSheet(summary) {
+      const container = document.getElementById('boxScoreContent');
+      const comp = summary?.header?.competitions?.[0];
+      if (!comp) return;
+
+      const statusType = comp.status?.type || {};
+      const stateStr = statusType.state;
+      const away = comp.competitors.find(c => c.homeAway === 'away') || comp.competitors[1];
+      const home = comp.competitors.find(c => c.homeAway === 'home') || comp.competitors[0];
+
+      // Quarter / Period Linescore Table
+      const maxPeriods = Math.max(away.linescores?.length || 0, home.linescores?.length || 0, 4);
+      const periodHeaders = Array.from({ length: maxPeriods }, (_, i) => i < 4 ? `Q${i + 1}` : `OT${i - 3}`);
+
+      const buildLinescoreRow = (c) => {
+        const cells = Array.from({ length: maxPeriods }, (_, i) => c.linescores?.[i]?.displayValue ?? '-');
+        return `
+          <tr class="border-t border-slate-800/70">
+            <td class="py-2 px-3 font-bold text-white text-xs">${c.team?.abbreviation}</td>
+            ${cells.map(v => `<td class="py-2 px-2 text-center font-mono text-xs text-slate-300 tabular-nums">${v}</td>`).join('')}
+            <td class="py-2 px-3 text-right font-mono font-extrabold text-sm text-white tabular-nums">${c.score ?? '-'}</td>
+          </tr>
+        `;
+      };
+
+      const officials = (summary?.gameInfo?.officials || []).map(o => o.displayName).join(', ');
+      const attendance = summary?.gameInfo?.attendance ? ` • Attendance: ${summary.gameInfo.attendance.toLocaleString()}` : '';
+
+      const headerCard = `
+        <div class="bg-court-900 border border-slate-800 rounded-2xl p-4 space-y-4 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="font-bold ${stateStr === 'in' ? 'text-red-400' : 'text-slate-400'}">${statusType.detail || 'Scheduled'}</span>
+            <span class="text-slate-400 font-mono">${summary?.gameInfo?.venue?.fullName || ''}${attendance}</span>
+          </div>
+
+          <!-- Matchup Score Banner -->
+          <div class="grid grid-cols-3 items-center gap-2 text-center">
+            <button onclick="openTeamSchedule('${away.team?.id}')" class="flex flex-col items-center gap-1.5 group">
+              <img src="${away.team?.logos?.[0]?.href || ''}" class="w-12 h-12 object-contain group-hover:scale-105 transition-transform" onerror="this.style.display='none'" />
+              <span class="text-xs sm:text-sm font-extrabold text-white group-hover:text-orange-400 transition-colors">${away.team?.shortDisplayName}</span>
+              <span class="text-[11px] font-mono text-slate-400">${away.record?.[0]?.displayValue || ''}</span>
+            </button>
+
+            <div class="flex items-center justify-center gap-3">
+              <span class="text-2xl sm:text-3xl font-black font-mono tabular-nums text-white">${stateStr === 'pre' ? '' : away.score}</span>
+              <span class="text-xs font-bold text-slate-500 uppercase">${stateStr === 'pre' ? 'VS' : '-'}</span>
+              <span class="text-2xl sm:text-3xl font-black font-mono tabular-nums text-white">${stateStr === 'pre' ? '' : home.score}</span>
+            </div>
+
+            <button onclick="openTeamSchedule('${home.team?.id}')" class="flex flex-col items-center gap-1.5 group">
+              <img src="${home.team?.logos?.[0]?.href || ''}" class="w-12 h-12 object-contain group-hover:scale-105 transition-transform" onerror="this.style.display='none'" />
+              <span class="text-xs sm:text-sm font-extrabold text-white group-hover:text-orange-400 transition-colors">${home.team?.shortDisplayName}</span>
+              <span class="text-[11px] font-mono text-slate-400">${home.record?.[0]?.displayValue || ''}</span>
+            </button>
+          </div>
+
+          ${stateStr !== 'pre' ? `
+            <div class="overflow-x-auto rounded-xl bg-court-950 border border-slate-800/80">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="text-[10px] font-mono uppercase text-slate-400 bg-court-850/60">
+                    <th class="py-1.5 px-3">Team</th>
+                    ${periodHeaders.map(h => `<th class="py-1.5 px-2 text-center">${h}</th>`).join('')}
+                    <th class="py-1.5 px-3 text-right">TOT</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${buildLinescoreRow(away)}
+                  ${buildLinescoreRow(home)}
+                </tbody>
+              </table>
+            </div>
+          ` : ''}
+
+          ${officials ? `<p class="text-[11px] text-slate-500">Officials: <span class="text-slate-400">${officials}</span></p>` : ''}
+        </div>
+      `;
+
+      // Player Box Score Tables (NBA Starters/Bench/DNP vs NFL Category Tabs)
+      const playersGroups = summary?.boxscore?.players || [];
+      let mainBodyHtml = '';
+
+      if (playersGroups.length >= 2 && stateStr !== 'pre') {
+        const selectedGroup = playersGroups[state.activeBoxTeamIdx] || playersGroups[0];
+        const teamTabs = `
+          <div class="grid grid-cols-2 gap-1.5 bg-court-950 p-1 rounded-xl border border-slate-800">
+            ${playersGroups.map((grp, idx) => `
+              <button onclick="selectBoxScoreTeam(${idx})"
+                class="py-2 rounded-lg text-xs font-extrabold transition-all ${idx === state.activeBoxTeamIdx ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'}">
+                ${grp.team?.displayName || grp.team?.abbreviation}
+              </button>
+            `).join('')}
+          </div>
+        `;
+
+        if (state.league === 'nba') {
+          const statBlock = selectedGroup.statistics?.[0];
+          const labels = statBlock?.labels || [];
+          const totals = statBlock?.totals || [];
+          let athletes = [...(statBlock?.athletes || [])];
+
+          if (state.nbaSortCol !== null) {
+            const colIdx = state.nbaSortCol;
+            const dir = state.nbaSortDir === 'asc' ? 1 : -1;
+            athletes.sort((a, b) => {
+              if (a.didNotPlay && !b.didNotPlay) return 1;
+              if (!a.didNotPlay && b.didNotPlay) return -1;
+              const valA = parseFloat(String(a.stats?.[colIdx] || '0').split('-')[0]) || 0;
+              const valB = parseFloat(String(b.stats?.[colIdx] || '0').split('-')[0]) || 0;
+              return (valA - valB) * dir;
+            });
+          }
+
+          mainBodyHtml = `
+            <div class="bg-court-900 border border-slate-800 rounded-2xl p-3 space-y-3">
+              ${teamTabs}
+              <div class="overflow-x-auto rounded-xl border border-slate-800/80">
+                <table class="w-full text-left border-collapse whitespace-nowrap">
+                  <thead>
+                    <tr class="bg-court-850 text-[10px] font-mono uppercase text-slate-400">
+                      <th class="sticky-col bg-court-850 py-2 px-3">Player</th>
+                      ${labels.map((l, i) => `
+                        <th onclick="sortNbaBoxCol(${i})" class="py-2 px-2.5 text-right cursor-pointer hover:text-white select-none">
+                          ${l}${state.nbaSortCol === i ? (state.nbaSortDir === 'desc' ? ' ↓' : ' ↑') : ''}
+                        </th>
+                      `).join('')}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-800/60 text-xs">
+                    ${athletes.map(a => {
+                      if (a.didNotPlay) {
+                        return `
+                          <tr class="text-slate-500">
+                            <td class="sticky-col bg-court-900 py-2 px-3 font-medium">${a.athlete?.shortName}</td>
+                            <td colspan="${labels.length}" class="py-2 px-3 text-[11px] italic">${a.reason || "DNP - Coach's Decision"}</td>
+                          </tr>
+                        `;
+                      }
+                      return `
+                        <tr class="hover:bg-court-850/50">
+                          <td class="sticky-col bg-court-900 py-2 px-3 font-semibold text-slate-100">
+                            ${a.athlete?.shortName}
+                            <span class="text-[10px] text-slate-500 ml-1">${a.athlete?.position?.abbreviation || ''}${a.starter ? ' • S' : ''}</span>
+                          </td>
+                          ${(a.stats || []).map((val, i) => `
+                            <td class="py-2 px-2.5 text-right font-mono tabular-nums ${labels[i] === 'PTS' ? 'font-extrabold text-white' : 'text-slate-300'}">${val}</td>
+                          `).join('')}
+                        </tr>
+                      `;
+                    }).join('')}
+                    ${totals.length > 0 ? `
+                      <tr class="bg-court-850/80 font-bold text-white border-t-2 border-slate-700">
+                        <td class="sticky-col bg-court-850 py-2 px-3 text-xs uppercase">Team Totals</td>
+                        ${totals.map(t => `<td class="py-2 px-2.5 text-right font-mono tabular-nums text-xs">${t}</td>`).join('')}
+                      </tr>
+                    ` : ''}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `;
+        } else {
+          // NFL Category Tabs
+          const categories = selectedGroup.statistics || [];
+          const activeCat = categories[state.activeNflStatIdx] || categories[0];
+
+          mainBodyHtml = `
+            <div class="bg-court-900 border border-slate-800 rounded-2xl p-3 space-y-3">
+              ${teamTabs}
+              <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+                ${categories.map((cat, idx) => `
+                  <button onclick="selectNflStatCategory(${idx})"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap ${idx === state.activeNflStatIdx ? 'bg-emerald-600 text-white' : 'bg-court-850 text-slate-400'}">
+                    ${cat.text || cat.name}
+                  </button>
+                `).join('')}
+              </div>
+
+              ${activeCat ? `
+                <div class="overflow-x-auto rounded-xl border border-slate-800/80">
+                  <table class="w-full text-left border-collapse whitespace-nowrap">
+                    <thead>
+                      <tr class="bg-court-850 text-[10px] font-mono uppercase text-slate-400">
+                        <th class="sticky-col bg-court-850 py-2 px-3">Player</th>
+                        ${(activeCat.labels || []).map(l => `<th class="py-2 px-2.5 text-right">${l}</th>`).join('')}
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-800/60 text-xs">
+                      ${(activeCat.athletes || []).map(a => `
+                        <tr class="hover:bg-court-850/50">
+                          <td class="sticky-col bg-court-900 py-2 px-3 font-semibold text-slate-100">${a.athlete?.shortName}</td>
+                          ${(a.stats || []).map(val => `<td class="py-2 px-2.5 text-right font-mono tabular-nums text-slate-300">${val}</td>`).join('')}
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+      } else {
+        // Pre-Game Season Stat Leaders & Official Injury Report (strictly zero betting/predictions)
+        const leaders = summary?.leaders || [];
+        const injuries = summary?.injuries || [];
+
+        mainBodyHtml = `
+          <div class="bg-court-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Season Statistical Leaders</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              ${leaders.map(teamLeader => `
+                <div class="bg-court-950 border border-slate-800/80 rounded-xl p-3 space-y-2">
+                  <p class="text-xs font-bold text-white">${teamLeader.team?.displayName}</p>
+                  ${(teamLeader.leaders || []).slice(0, 3).map(cat => {
+                    const top = cat.leaders?.[0];
+                    return top ? `
+                      <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-400">${cat.displayName}: <strong class="text-slate-200">${top.athlete?.shortName}</strong></span>
+                        <span class="font-mono font-bold text-orange-400">${top.displayValue}</span>
+                      </div>
+                    ` : '';
+                  }).join('')}
+                </div>
+              `).join('')}
+            </div>
+
+            ${injuries.length > 0 ? `
+              <div class="space-y-2 pt-3 border-t border-slate-800">
+                <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Official Injury Report</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  ${injuries.map(teamInj => `
+                    <div class="bg-court-950 border border-slate-800/80 rounded-xl p-3 space-y-1.5">
+                      <p class="text-xs font-bold text-white">${teamInj.team?.displayName}</p>
+                      ${(teamInj.injuries || []).length === 0
+                        ? '<p class="text-[11px] text-slate-500">No injuries reported</p>'
+                        : (teamInj.injuries || []).map(inj => `
+                          <div class="flex items-center justify-between text-xs">
+                            <span class="text-slate-300">${inj.athlete?.shortName}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-red-500/15 text-red-400">${inj.status}</span>
+                          </div>
+                        `).join('')}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      window._lastSummaryCache = summary;
+      container.innerHTML = headerCard + mainBodyHtml;
+    }
+
+    function selectBoxScoreTeam(idx) {
+      state.activeBoxTeamIdx = idx;
+      state.activeNflStatIdx = 0;
+      state.nbaSortCol = null;
+      if (window._lastSummaryCache) renderBoxScoreSheet(window._lastSummaryCache);
+    }
+
+    function selectNflStatCategory(idx) {
+      state.activeNflStatIdx = idx;
+      if (window._lastSummaryCache) renderBoxScoreSheet(window._lastSummaryCache);
+    }
+
+    function sortNbaBoxCol(colIdx) {
+      if (state.nbaSortCol === colIdx) {
+        state.nbaSortDir = state.nbaSortDir === 'desc' ? 'asc' : 'desc';
+      } else {
+        state.nbaSortCol = colIdx;
+        state.nbaSortDir = 'desc';
+      }
+      if (window._lastSummaryCache) renderBoxScoreSheet(window._lastSummaryCache);
+    }
+
+    // =========================================================================
+    // 7. STANDINGS VIEW (NBA & NFL)
+    // =========================================================================
+    async function loadStandings() {
+      const container = document.getElementById('standingsContainer');
+      document.getElementById('standingsTitle').textContent = `${LEAGUE_CONFIG[state.league].name} Standings`;
+
+      const confs = LEAGUE_CONFIG[state.league].conferences;
+      document.getElementById('conferenceTabs').innerHTML = confs.map(c => `
+        <button onclick="setActiveConference('${c}')"
+          class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${state.activeConference === c ? 'bg-orange-600 text-white' : 'text-slate-400 hover:text-white'}">
+          ${c}
+        </button>
+      `).join('');
+
+      try {
+        const cfg = LEAGUE_CONFIG[state.league];
+        const res = await fetch(`https://site.api.espn.com/apis/v2/sports/${cfg.sport}/${cfg.league}/standings`);
+        const data = await res.json();
+        state.standingsData = data?.children || [];
+        renderStandingsTable();
+      } catch (err) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-red-300">Unable to load standings feed.</div>`;
+      }
+    }
+
+    function setActiveConference(confName) {
+      state.activeConference = confName;
+      loadStandings();
+    }
+
+    function renderStandingsTable() {
+      const container = document.getElementById('standingsContainer');
+      const confObj = state.standingsData.find(c =>
+        c.name?.toLowerCase().includes(state.activeConference.toLowerCase()) ||
+        c.abbreviation?.toLowerCase() === state.activeConference.toLowerCase()
+      ) || state.standingsData[0];
+
+      if (!confObj) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Standings not yet available.</div>`;
+        return;
+      }
+
+      const entries = confObj.standings?.entries || [];
+      const sorted = [...entries].sort((a, b) => {
+        const seedA = a.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
+        const seedB = b.stats?.find(s => s.name === 'playoffSeed')?.value ?? 99;
+        return seedA - seedB;
+      });
+
+      const getStat = (entry, names) => {
+        for (const n of names) {
+          const found = entry.stats?.find(s => s.name === n || s.abbreviation === n);
+          if (found) return found.displayValue;
+        }
+        return '-';
+      };
+
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse whitespace-nowrap">
+            <thead>
+              <tr class="bg-court-850 text-[10px] font-mono uppercase text-slate-400 border-b border-slate-800">
+                <th class="sticky-col bg-court-850 py-2.5 px-3">Team</th>
+                <th class="py-2.5 px-2.5 text-right">W</th>
+                <th class="py-2.5 px-2.5 text-right">L</th>
+                <th class="py-2.5 px-2.5 text-right">PCT</th>
+                <th class="py-2.5 px-2.5 text-right">${state.league === 'nba' ? 'GB' : 'DIFF'}</th>
+                <th class="py-2.5 px-2.5 text-right">HOME</th>
+                <th class="py-2.5 px-2.5 text-right">AWAY</th>
+                <th class="py-2.5 px-3 text-right">STRK</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-800/60 text-xs">
+              ${sorted.map((entry, idx) => {
+                const t = entry.team;
+                const logo = t.logos?.[0]?.href || '';
+                const seed = idx + 1;
+                return `
+                  <tr onclick="openTeamSchedule('${t.id}')" class="hover:bg-court-850/70 cursor-pointer transition-colors">
+                    <td class="sticky-col bg-court-900 py-2.5 px-3">
+                      <div class="flex items-center gap-2">
+                        <span class="w-4 text-[11px] font-mono text-slate-500">${seed}</span>
+                        <img src="${logo}" class="w-5 h-5 object-contain" onerror="this.style.display='none'" />
+                        <span class="font-bold text-slate-100">${t.shortDisplayName || t.displayName}</span>
+                      </div>
+                    </td>
+                    <td class="py-2.5 px-2.5 text-right font-mono font-bold text-white tabular-nums">${getStat(entry, ['wins', 'W'])}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-slate-300 tabular-nums">${getStat(entry, ['losses', 'L'])}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-slate-300 tabular-nums">${getStat(entry, ['winPercent', 'PCT'])}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${state.league === 'nba' ? getStat(entry, ['gamesBehind', 'GB']) : getStat(entry, ['differential', 'DIFF'])}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${getStat(entry, ['Home', 'HOME'])}</td>
+                    <td class="py-2.5 px-2.5 text-right font-mono text-slate-400 tabular-nums">${getStat(entry, ['Road', 'AWAY'])}</td>
+                    <td class="py-2.5 px-3 text-right font-mono font-semibold text-orange-400">${getStat(entry, ['streak', 'STRK'])}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. FRANCHISE FULL SEASON LIST OF GAMES VIEW
+    // =========================================================================
+    async function openTeamSchedule(teamId) {
+      if (!teamId || teamId === 'ALL') return;
+      state.selectedTeamId = teamId;
+      state.currentView = 'teamSchedule';
+      state.activeGameId = null;
+      state.teamScheduleFilter = 'ALL';
+
+      const selectEl = document.getElementById('globalTeamSelect');
+      if (selectEl) selectEl.value = teamId;
+
+      showOnlySection('viewTeamSchedule');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+
+      const listEl = document.getElementById('teamScheduleList');
+      const heroEl = document.getElementById('teamHeroBanner');
+      listEl.innerHTML = `<div class="col-span-full bg-court-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400 animate-pulse">Loading franchise full season schedule...</div>`;
+
+      try {
+        const res = await fetch(`${getApiBase()}/teams/${teamId}/schedule`);
+        const data = await res.json();
+        const teamInfo = data?.team || {};
+        state.teamScheduleEvents = data?.events || [];
+
+        heroEl.innerHTML = `
+          <div class="flex items-center gap-3">
+            <img src="${teamInfo.logo || ''}" class="w-11 h-11 object-contain" onerror="this.style.display='none'" />
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-white">${teamInfo.displayName || 'Franchise Schedule'}</h3>
+              <p class="text-xs font-mono text-slate-400">${teamInfo.recordSummary || ''} • ${teamInfo.standingSummary || ''}</p>
+            </div>
+          </div>
+          <span class="text-xs font-bold px-2.5 py-1 rounded-lg bg-court-850 border border-slate-700 text-slate-300">
+            ${state.teamScheduleEvents.length} Games
+          </span>
+        `;
+
+        setTeamScheduleFilter('ALL');
+      } catch (err) {
+        listEl.innerHTML = `<div class="col-span-full bg-court-900 border border-red-900/50 rounded-2xl p-6 text-center text-xs text-red-300">Unable to load franchise schedule.</div>`;
+      }
+    }
+
+    function setTeamScheduleFilter(filter) {
+      state.teamScheduleFilter = filter;
+      ['ALL', 'FINAL', 'UPCOMING'].forEach(f => {
+        const id = f === 'ALL' ? 'tsFilterAll' : f === 'FINAL' ? 'tsFilterFinal' : 'tsFilterUpcoming';
+        document.getElementById(id).className = f === filter
+          ? 'py-1.5 rounded-lg text-xs font-bold bg-orange-600 text-white'
+          : 'py-1.5 rounded-lg text-xs font-bold text-slate-400';
+      });
+      renderTeamScheduleCards();
+    }
+
+    function renderTeamScheduleCards() {
+      const listEl = document.getElementById('teamScheduleList');
+      let events = state.teamScheduleEvents;
+
+      if (state.teamScheduleFilter === 'FINAL') {
+        events = events.filter(ev => ev.competitions?.[0]?.status?.type?.state === 'post');
+      } else if (state.teamScheduleFilter === 'UPCOMING') {
+        events = events.filter(ev => ev.competitions?.[0]?.status?.type?.state !== 'post');
+      }
+
+      if (events.length === 0) {
+        listEl.innerHTML = `<div class="col-span-full bg-court-900 border border-slate-800 rounded-2xl p-6 text-center text-xs text-slate-400">No games match this filter.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = events.map(ev => {
+        const comp = ev.competitions?.[0];
+        if (!comp) return '';
+        const statusType = comp.status?.type || {};
+        const isPost = statusType.state === 'post';
+
+        const myTeam = comp.competitors.find(c => c.id === state.selectedTeamId) || comp.competitors[0];
+        const oppTeam = comp.competitors.find(c => c.id !== state.selectedTeamId) || comp.competitors[1];
+        const isHome = myTeam?.homeAway === 'home';
+
+        const myScore = myTeam?.score?.displayValue ?? myTeam?.score ?? '';
+        const oppScore = oppTeam?.score?.displayValue ?? oppTeam?.score ?? '';
+        const won = myTeam?.winner === true;
+
+        const gameDate = new Date(ev.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+        return `
+          <button onclick="openBoxScore('${ev.id}')"
+            class="w-full text-left bg-court-900 hover:bg-court-850 border border-slate-800/80 rounded-2xl p-3 flex items-center justify-between gap-3 transition-all">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="text-[11px] font-mono text-slate-400 w-12 shrink-0">${gameDate}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-court-850 text-slate-400 shrink-0">${isHome ? 'VS' : '@'}</span>
+              <img src="${oppTeam?.team?.logos?.[0]?.href || ''}" class="w-6 h-6 object-contain shrink-0" onerror="this.style.display='none'" />
+              <span class="text-xs sm:text-sm font-bold text-slate-100 truncate">${oppTeam?.team?.shortDisplayName || oppTeam?.team?.displayName}</span>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+              ${isPost ? `
+                <span class="text-xs font-black px-1.5 py-0.5 rounded ${won ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}">
+                  ${won ? 'W' : 'L'}
+                </span>
+                <span class="text-xs font-mono font-bold text-white tabular-nums">${myScore}-${oppScore}</span>
+              ` : `
+                <span class="text-[11px] font-mono text-slate-400">${statusType.shortDetail || 'TBD'}</span>
+              `}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. AUTO-REFRESH & INITIALIZATION
+    // =========================================================================
+    function toggleAutoRefresh() {
+      state.autoRefresh = !state.autoRefresh;
+      const dot = document.getElementById('liveRefreshDot');
+      const label = document.getElementById('liveRefreshLabel');
+      if (state.autoRefresh) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-live-dot';
+        label.className = 'text-emerald-400 font-bold';
+        label.textContent = 'LIVE';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-500';
+        label.className = 'text-slate-400 font-bold';
+        label.textContent = 'PAUSED';
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      setupPwaAssets();
+      document.getElementById('datePickerInput').value = state.selectedDate;
+      document.getElementById('dateSubLabel').textContent = formatFriendlyDate(state.selectedDate);
+      renderMilestoneChips();
+
+      await fetchTeamsList();
+      await Promise.all([loadScoreboard(), loadStandings()]);
+
+      state.refreshTimer = setInterval(() => {
+        if (!state.autoRefresh) return;
+        if (state.activeGameId) {
+          refreshActiveBoxScore(true);
+        } else if (state.currentView === 'scores') {
+          loadScoreboard(true);
+        }
+      }, 20000);
+    });
+  </script>
+</body>
+</html>
