@@ -12,7 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#070b14" />
-  <link id="pwaManifestLink" rel="manifest" />
+  <link id="pwaManifestLink" rel="manifest" href="./manifest.json" />
   <link id="appleTouchIconLink" rel="apple-touch-icon" />
 
   <script src="https://cdn.tailwindcss.com"></script>
@@ -370,33 +370,9 @@
         const iconUrl = canvas.toDataURL('image/png');
         document.getElementById('appleTouchIconLink').href = iconUrl;
 
-        const manifest = {
-          name: 'Gameday Hub — NBA & NFL Live Box Scores',
-          short_name: 'Gameday Hub',
-          description: 'Live NBA & NFL Box Scores, Schedules & Standings',
-          start_url: window.location.href,
-          scope: window.location.origin + window.location.pathname.replace(/[^/]*$/, ''),
-          display: 'standalone',
-          orientation: 'portrait',
-          background_color: '#070b14',
-          theme_color: '#070b14',
-          icons: [
-            { src: iconUrl, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-            { src: iconUrl, sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-          ]
-        };
-        const manifestDataUrl = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifest));
-        document.getElementById('pwaManifestLink').href = manifestDataUrl;
-
-        // Register a lightweight inline Service Worker (required by Chrome for full PWA Install prompt)
-        if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
-          const swCode = `
-            self.addEventListener('install', (e) => self.skipWaiting());
-            self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
-            self.addEventListener('fetch', (e) => {});
-          `;
-          const swBlob = new Blob([swCode], { type: 'application/javascript' });
-          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        // Register real Service Worker file (./sw.js) so Chrome enables full PWA Install
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
         }
       } catch (err) {
         console.warn('PWA setup skipped:', err);
