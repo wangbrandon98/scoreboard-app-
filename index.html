@@ -1066,6 +1066,16 @@
       const awayScoreDisplay = isPre ? '-' : (away?.score ?? '-');
       const homeScoreDisplay = isPre ? '-' : (home?.score ?? '-');
 
+      const awayTeamId = String(away?.team?.id || '');
+      const homeTeamId = String(home?.team?.id || '');
+      const sortByMatchupSide = (items, getTeamId) => [...items].sort((a, b) => {
+        const idA = String(getTeamId(a) || '');
+        const idB = String(getTeamId(b) || '');
+        const orderA = idA === awayTeamId ? 0 : (idA === homeTeamId ? 1 : 2);
+        const orderB = idB === awayTeamId ? 0 : (idB === homeTeamId ? 1 : 2);
+        return orderA - orderB;
+      });
+
       const hasLinescores = !isPre && ((away?.linescores?.length || 0) > 0 || (home?.linescores?.length || 0) > 0);
       const linescoresHtml = hasLinescores ? `
         <div class="overflow-x-auto border-t border-slate-800/80 pt-3">
@@ -1093,7 +1103,7 @@
         </div>
       ` : '';
 
-      const playersSections = data.boxscore?.players || [];
+      const playersSections = sortByMatchupSide(data.boxscore?.players || [], s => s.team?.id);
       let playerStatsHtml = '';
       if (playersSections.length) {
         playerStatsHtml = playersSections.map(teamSec => {
@@ -1141,8 +1151,8 @@
           `;
         }).join('');
       } else {
-        // Upcoming / Pre-game Leaders
-        const leaders = data.leaders || [];
+        // Upcoming / Pre-game Leaders (ordered Away on left, Home on right to match header)
+        const leaders = sortByMatchupSide(data.leaders || [], l => l.team?.id);
         if (leaders.length) {
           playerStatsHtml = `
             <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-3.5 space-y-3">
