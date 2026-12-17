@@ -452,6 +452,8 @@
       activeConference: 'Eastern',
       activeGameId: null,
       activeBoxTeamIdx: 0,
+      activeBoxTab: 'stats', // 'stats' | 'pbp'
+      activeBoxData: null,
       autoRefresh: true,
       refreshTimer: null,
       favorites: {
@@ -1034,12 +1036,15 @@
 
     async function openBoxScore(gameId) {
       state.previousView = state.currentView;
+      if (state.activeGameId !== gameId) {
+        state.activeBoxTab = 'stats';
+      }
       state.activeGameId = gameId;
       state.activeBoxTeamIdx = 0;
       switchPrimaryTab('boxScore');
 
       const boxEl = document.getElementById('boxScoreContent');
-      if (boxEl) {
+      if (boxEl && !state.activeBoxData) {
         boxEl.innerHTML = `<div class="bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center text-xs text-slate-400">Loading box score...</div>`;
       }
 
@@ -1047,12 +1052,115 @@
       try {
         const res = await fetch(`https://site.api.espn.com/apis/site/v2/sports/${sport}/${league}/summary?event=${gameId}`);
         const data = await res.json();
+        state.activeBoxData = data;
         renderBoxScoreSheet(data);
       } catch (e) {
         if (boxEl) {
           boxEl.innerHTML = `<div class="bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center text-xs text-red-400">Unable to load box score details.</div>`;
         }
       }
+    }
+
+    function setBoxScoreTab(tab) {
+      state.activeBoxTab = tab;
+      if (state.activeBoxData) {
+        renderBoxScoreSheet(state.activeBoxData);
+      }
+    }
+
+    function renderPlayByPlayHtml(data) {
+      const isNba = state.league === 'nba';
+      if (isNba) {
+        const plays = [...(data.plays || [])].reverse();
+        if (!plays.length) {
+          return `<div class="bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center text-xs text-slate-400">Play-by-play data is not available for this game yet.</div>`;
+        }
+        return `
+          <div class="bg-court-900 border border-slate-800/80 rounded-2xl overflow-hidden shadow-md">
+            <div class="px-3.5 py-2.5 bg-court-950/60 border-b border-slate-800 flex items-center justify-between">
+              <span class="text-xs font-extrabold text-white">Play-by-Play</span>
+              <span class="text-[10px] font-mono text-slate-400">Most recent first • ${plays.length} plays</span>
+            </div>
+            <div class="divide-y divide-slate-800/60 max-h-[65vh] overflow-y-auto">
+              ${plays.map(p => {
+                const period = p.period?.displayValue || (p.period?.number ? `Q${p.period.number}` : '');
+                const clock = p.clock?.displayValue || '';
+                const text = p.text || '';
+                const isScore = p.scoringPlay;
+                const scoreStr = (p.awayScore !== undefined && p.homeScore !== undefined)
+                  ? `${p.awayScore}–${p.homeScore}`
+                  : '';
+                return `
+                  <div class="px-3.5 py-2.5 flex items-start justify-between gap-3 ${isScore ? 'bg-orange-500/10' : ''}">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                      <div class="shrink-0 w-14 text-[11px] font-mono text-slate-400 pt-0.5">
+                        <div class="font-bold text-slate-300">${period}</div>
+                        <div>${clock}</div>
+                      </div>
+                      <p class="text-xs text-slate-200 leading-relaxed ${isScore ? 'font-semibold text-white' : ''}">${text}</p>
+                    </div>
+                    ${scoreStr ? `<span class="shrink-0 text-[11px] font-mono tabular-nums font-bold ${isScore ? 'text-orange-400' : 'text-slate-400'}">${scoreStr}</span>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+
+      // NFL Drives / Play-by-Play
+      const allDrives = [
+        ...(data.drives?.current ? [data.drives.current] : []),
+        ...[...(data.drives?.previous || [])].reverse()
+      ];
+      if (!allDrives.length) {
+        return `<div class="bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center text-xs text-slate-400">Play-by-play data is not available for this game yet.</div>`;
+      }
+
+      return `
+        <div class="space-y-2.5">
+          ${allDrives.map(drive => {
+            const teamName = drive.team?.shortDisplayName || drive.team?.displayName || drive.team?.abbreviation || 'Drive';
+            const resultLabel = drive.displayResult || drive.result || '';
+            const desc = drive.description || '';
+            const plays = [...(drive.plays || [])].reverse();
+            return `
+              <div class="bg-court-900 border border-slate-800/80 rounded-2xl overflow-hidden shadow-md">
+                <div class="px-3.5 py-2.5 bg-court-950/60 border-b border-slate-800 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <span class="text-xs font-extrabold text-white">${teamName}</span>
+                    ${desc ? `<span class="text-[11px] text-slate-400 ml-2 font-mono">${desc}</span>` : ''}
+                  </div>
+                  ${resultLabel ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 shrink-0">${resultLabel}</span>` : ''}
+                </div>
+                <div class="divide-y divide-slate-800/60">
+                  ${plays.map(p => {
+                    const qtr = p.period?.number ? `Q${p.period.number}` : '';
+                    const clock = p.clock?.displayValue || '';
+                    const text = p.text || '';
+                    const isScore = p.scoringPlay;
+                    const scoreStr = (p.awayScore !== undefined && p.homeScore !== undefined)
+                      ? `${p.awayScore}–${p.homeScore}`
+                      : '';
+                    return `
+                      <div class="px-3.5 py-2.5 flex items-start justify-between gap-3 ${isScore ? 'bg-emerald-500/10' : ''}">
+                        <div class="flex items-start gap-2.5 min-w-0">
+                          <div class="shrink-0 w-14 text-[11px] font-mono text-slate-400 pt-0.5">
+                            <div class="font-bold text-slate-300">${qtr}</div>
+                            <div>${clock}</div>
+                          </div>
+                          <p class="text-xs text-slate-200 leading-relaxed ${isScore ? 'font-semibold text-white' : ''}">${text}</p>
+                        </div>
+                        ${scoreStr ? `<span class="shrink-0 text-[11px] font-mono tabular-nums font-bold ${isScore ? 'text-emerald-400' : 'text-slate-400'}">${scoreStr}</span>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
     }
 
     function renderBoxScoreSheet(data) {
@@ -1172,7 +1280,7 @@
                       return `
                         <div class="flex items-center justify-between text-xs">
                           <span class="text-slate-400">${cat.displayName}: <strong class="text-slate-200">${top?.athlete?.shortName || '-'}</strong></span>
-                          <span class="font-mono font-bold text-white">${top?.displayValue || '-'}</span>
+                          <span class="font-mono font-bold text-white tabular-nums">${top?.displayValue || '-'}</span>
                         </div>
                       `;
                     }).join('')}
@@ -1181,8 +1289,17 @@
               </div>
             </div>
           `;
+        } else {
+          playerStatsHtml = `<div class="bg-court-900 border border-slate-800/80 rounded-2xl p-8 text-center text-xs text-slate-400">Box score stats will appear once the game begins.</div>`;
         }
       }
+
+      const isNba = state.league === 'nba';
+      const activeTabCls = `py-2 rounded-xl text-xs font-extrabold ${isNba ? 'bg-orange-600' : 'bg-emerald-600'} text-white shadow-sm transition-all`;
+      const inactiveTabCls = 'py-2 rounded-xl text-xs font-extrabold text-slate-400 hover:text-white transition-all';
+      const sectionContentHtml = state.activeBoxTab === 'pbp'
+        ? renderPlayByPlayHtml(data)
+        : playerStatsHtml;
 
       boxEl.innerHTML = `
         <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-4 space-y-4 shadow-md">
@@ -1209,11 +1326,16 @@
           </div>
           ${linescoresHtml}
         </div>
-        ${playerStatsHtml}
+        <div class="bg-court-900 border border-slate-800/80 rounded-2xl p-1 grid grid-cols-2 gap-1">
+          <button onclick="setBoxScoreTab('stats')" class="${state.activeBoxTab === 'stats' ? activeTabCls : inactiveTabCls}">Box Score</button>
+          <button onclick="setBoxScoreTab('pbp')" class="${state.activeBoxTab === 'pbp' ? activeTabCls : inactiveTabCls}">Play-by-Play</button>
+        </div>
+        ${sectionContentHtml}
       `;
     }
 
     function closeBoxScore() {
+      state.activeBoxData = null;
       switchPrimaryTab(state.previousView || 'scores');
     }
 
