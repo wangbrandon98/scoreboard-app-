@@ -457,10 +457,29 @@
       autoRefresh: true,
       refreshTimer: null,
       favorites: {
-        nba: localStorage.getItem('gameday_fav_nba') || null,
-        nfl: localStorage.getItem('gameday_fav_nfl') || null
+        nba: loadFavoriteTeams('nba'),
+        nfl: loadFavoriteTeams('nfl')
       }
     };
+
+    function loadFavoriteTeams(leagueKey) {
+      try {
+        const raw = localStorage.getItem(`gameday_fav_${leagueKey}`);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) return parsed.map(String);
+        return [String(parsed)];
+      } catch (e) {
+        const raw = localStorage.getItem(`gameday_fav_${leagueKey}`);
+        return raw ? [String(raw)] : [];
+      }
+    }
+
+    function isFavoriteTeam(leagueKey, teamId) {
+      if (!teamId) return false;
+      const list = state.favorites[leagueKey] || [];
+      return list.includes(String(teamId));
+    }
 
     function getLocalTodayIso() {
       const now = new Date();
@@ -529,10 +548,9 @@
       const sel = document.getElementById('globalTeamSelect');
       if (!sel) return;
       const isNba = state.league === 'nba';
-      const favId = String(state.favorites[state.league] || '');
       const sortedTeams = [...state.teams].sort((a, b) => {
-        const aFav = favId && String(a.id) === favId ? 1 : 0;
-        const bFav = favId && String(b.id) === favId ? 1 : 0;
+        const aFav = isFavoriteTeam(state.league, a.id) ? 1 : 0;
+        const bFav = isFavoriteTeam(state.league, b.id) ? 1 : 0;
         if (aFav !== bFav) return bFav - aFav;
         return (a.displayName || '').localeCompare(b.displayName || '');
       });
@@ -540,7 +558,7 @@
       const options = [
         `<option value="ALL" class="bg-slate-900 text-slate-100">All ${isNba ? 'NBA' : 'NFL'} Teams (${isNba ? 'Daily' : 'Weekly'})</option>`,
         ...sortedTeams.map(t => {
-          const isFav = favId && String(t.id) === favId;
+          const isFav = isFavoriteTeam(state.league, t.id);
           return `<option value="${t.id}" class="bg-slate-900 text-slate-100">${isFav ? '★ ' : ''}${t.displayName}</option>`;
         })
       ];
@@ -670,12 +688,11 @@
         return;
       }
 
-      const favId = String(state.favorites[state.league] || '');
       const sortedEvents = [...state.events].sort((a, b) => {
         const aComps = a.competitions?.[0]?.competitors || [];
         const bComps = b.competitions?.[0]?.competitors || [];
-        const aFav = favId && aComps.some(c => String(c.team?.id) === favId) ? 1 : 0;
-        const bFav = favId && bComps.some(c => String(c.team?.id) === favId) ? 1 : 0;
+        const aFav = aComps.filter(c => isFavoriteTeam(state.league, c.team?.id)).length;
+        const bFav = bComps.filter(c => isFavoriteTeam(state.league, c.team?.id)).length;
         return bFav - aFav;
       });
 
@@ -686,7 +703,7 @@
         const statusState = ev.status?.type?.state || 'pre';
         const statusText = ev.status?.type?.shortDetail || '';
         const isLive = statusState === 'in';
-        const isFavGame = favId && (String(away?.team?.id) === favId || String(home?.team?.id) === favId);
+        const isFavGame = isFavoriteTeam(state.league, away?.team?.id) || isFavoriteTeam(state.league, home?.team?.id);
 
         const isPre = statusState === 'pre';
         const awayScoreNum = Number(away?.score);
@@ -833,7 +850,6 @@
 
     function buildTableHtml(heading, entries) {
       const isNba = state.league === 'nba';
-      const favId = String(state.favorites[state.league] || '');
       const getStat = (entry, name) => entry.stats?.find(s => s.name === name)?.displayValue || '-';
 
       const rows = entries.map((e, idx) => {
@@ -846,7 +862,7 @@
         const recordStr = (!isNba && ties !== '0' && ties !== '-') ? `${wins}-${losses}-${ties}` : `${wins}-${losses}`;
         const gbOrDiff = isNba ? getStat(e, 'gamesBehind') : getStat(e, 'differential');
         const streak = getStat(e, 'streak');
-        const isFav = favId && String(t.id) === favId;
+        const isFav = isFavoriteTeam(state.league, t.id);
 
         // Playoff cutline indicator (NBA: #6 direct playoff, #10 play-in; NFL: #7 wildcard cutline)
         const cutlineClass = isNba
@@ -895,12 +911,18 @@
 
     function toggleFavoriteTeam(teamId) {
       const idStr = String(teamId);
-      if (state.favorites[state.league] === idStr) {
-        state.favorites[state.league] = null;
-        localStorage.removeItem(`gameday_fav_${state.league}`);
+      const current = [...(state.favorites[state.league] || [])];
+      const idx = current.indexOf(idStr);
+      if (idx >= 0) {
+        current.splice(idx, 1);
       } else {
-        state.favorites[state.league] = idStr;
-        localStorage.setItem(`gameday_fav_${state.league}`, idStr);
+        current.push(idStr);
+      }
+      state.favorites[state.league] = current;
+      if (current.length) {
+        localStorage.setItem(`gameday_fav_${state.league}`, JSON.stringify(current));
+      } else {
+        localStorage.removeItem(`gameday_fav_${state.league}`);
       }
       populateGlobalTeamDropdown();
       if (state.currentView === 'teamSchedule') {
@@ -929,7 +951,7 @@
       const heroEl = document.getElementById('teamHeroBanner');
       const listEl = document.getElementById('teamScheduleList');
       const teamMeta = state.teams.find(t => String(t.id) === String(teamId)) || { id: teamId, displayName: 'Team', logo: '' };
-      const isFav = String(state.favorites[state.league]) === String(teamId);
+      const isFav = isFavoriteTeam(state.league, teamId);
 
       if (heroEl) {
         heroEl.innerHTML = `
@@ -1259,7 +1281,9 @@
 
           return `
             <div class="bg-court-900 border border-slate-800/80 rounded-2xl overflow-hidden">
-              <div class="px-3.5 py-2.5 bg-court-950/60 border-b border-slate-800 text-xs font-extrabold text-white">${tName} Box Score</div>
+              <div class="px-3.5 py-2.5 bg-court-950/60 border-b border-slate-800 text-xs font-extrabold text-white">
+                <button onclick="handleGlobalTeamSelect('${teamSec.team?.id || ''}')" class="hover:text-orange-400 transition-colors text-left">${tName} Box Score</button>
+              </div>
               ${statsBlocks}
             </div>
           `;
@@ -1274,7 +1298,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 ${leaders.map(teamLdr => `
                   <div class="bg-court-950/60 border border-slate-800 rounded-xl p-3 space-y-2">
-                    <div class="text-xs font-extrabold text-white">${teamLdr.team?.displayName || 'Team'}</div>
+                    <button onclick="handleGlobalTeamSelect('${teamLdr.team?.id || ''}')" class="text-xs font-extrabold text-white hover:text-orange-400 transition-colors text-left">${teamLdr.team?.displayName || 'Team'}</button>
                     ${(teamLdr.leaders || []).slice(0, 3).map(cat => {
                       const top = cat.leaders?.[0];
                       return `
@@ -1308,21 +1332,21 @@
             <span>${venue}</span>
           </div>
           <div class="grid grid-cols-3 items-center text-center gap-2">
-            <div class="flex flex-col items-center gap-1.5">
+            <button onclick="handleGlobalTeamSelect('${awayTeamId}')" class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-court-850/80 transition-colors cursor-pointer" title="View ${resolveName(away)} schedule">
               <img src="${resolveLogo(away)}" class="w-12 h-12 object-contain" alt="" />
-              <span class="text-sm font-extrabold text-white">${resolveName(away)}</span>
+              <span class="text-sm font-extrabold text-white hover:text-orange-400 transition-colors">${resolveName(away)}</span>
               <span class="text-[11px] font-mono text-slate-400">${away?.records?.[0]?.summary || ''}</span>
-            </div>
+            </button>
             <div class="flex items-center justify-center gap-3">
               <span class="text-2xl sm:text-3xl font-black tabular-nums text-white">${awayScoreDisplay}</span>
               <span class="text-xs font-mono text-slate-500">@</span>
               <span class="text-2xl sm:text-3xl font-black tabular-nums text-white">${homeScoreDisplay}</span>
             </div>
-            <div class="flex flex-col items-center gap-1.5">
+            <button onclick="handleGlobalTeamSelect('${homeTeamId}')" class="flex flex-col items-center gap-1.5 rounded-xl p-2 hover:bg-court-850/80 transition-colors cursor-pointer" title="View ${resolveName(home)} schedule">
               <img src="${resolveLogo(home)}" class="w-12 h-12 object-contain" alt="" />
-              <span class="text-sm font-extrabold text-white">${resolveName(home)}</span>
+              <span class="text-sm font-extrabold text-white hover:text-orange-400 transition-colors">${resolveName(home)}</span>
               <span class="text-[11px] font-mono text-slate-400">${home?.records?.[0]?.summary || ''}</span>
-            </div>
+            </button>
           </div>
           ${linescoresHtml}
         </div>
