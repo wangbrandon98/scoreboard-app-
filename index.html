@@ -408,59 +408,35 @@
 
     const LEAGUE_CONFIG = {
       nba: {
-        name: 'NBA',
         sport: 'basketball',
         league: 'nba',
         conferences: ['Eastern', 'Western']
       },
       nfl: {
-        name: 'NFL',
         sport: 'football',
         league: 'nfl',
         conferences: ['AFC', 'NFC'],
         weeks: [
-          { id: '1-1', seasontype: 1, week: 1, short: 'Pre 1', label: 'Preseason Week 1' },
-          { id: '1-2', seasontype: 1, week: 2, short: 'Pre 2', label: 'Preseason Week 2' },
-          { id: '1-3', seasontype: 1, week: 3, short: 'Pre 3', label: 'Preseason Week 3' },
           ...Array.from({ length: 18 }, (_, i) => ({
             id: `2-${i + 1}`,
-            seasontype: 2,
-            week: i + 1,
-            short: `Wk ${i + 1}`,
-            label: `Week ${i + 1}`
+            label: `Week ${i + 1}`,
+            short: `Wk ${i + 1}`
           })),
-          { id: '3-1', seasontype: 3, week: 1, short: 'Wild Card', label: 'Wild Card Round' },
-          { id: '3-2', seasontype: 3, week: 2, short: 'Divisional', label: 'Divisional Round' },
-          { id: '3-3', seasontype: 3, week: 3, short: 'Conf Champ', label: 'Conference Championships' },
-          { id: '3-5', seasontype: 3, week: 5, short: 'Super Bowl', label: 'Super Bowl LXI' }
+          { id: '3-1', label: 'Wild Card', short: 'WC' },
+          { id: '3-2', label: 'Divisional Round', short: 'DIV' },
+          { id: '3-3', label: 'Conference Championships', short: 'CONF' },
+          { id: '3-5', label: 'Super Bowl', short: 'SB' }
         ]
       }
     };
 
-    const state = {
-      league: 'nba',
-      currentView: 'scores', // 'scores' | 'standings' | 'teamSchedule' | 'boxScore'
-      previousView: 'scores',
-      selectedDate: getLocalTodayIso(),
-      selectedNflWeekId: null, // null = auto-detect current week from ESPN
-      events: [],
-      teams: [],
-      selectedTeamId: 'ALL',
-      teamScheduleEvents: [],
-      teamScheduleFilter: 'ALL',
-      standingsData: [],
-      activeConference: 'Eastern',
-      activeGameId: null,
-      activeBoxTeamIdx: 0,
-      activeBoxTab: 'stats', // 'stats' | 'pbp'
-      activeBoxData: null,
-      autoRefresh: true,
-      refreshTimer: null,
-      favorites: {
-        nba: loadFavoriteTeams('nba'),
-        nfl: loadFavoriteTeams('nfl')
-      }
-    };
+    function getLocalTodayIso() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
 
     function loadFavoriteTeams(leagueKey) {
       try {
@@ -468,7 +444,7 @@
         if (!raw) return [];
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) return parsed.map(String);
-        return [String(parsed)];
+        return parsed ? [String(parsed)] : [];
       } catch (e) {
         const raw = localStorage.getItem(`gameday_fav_${leagueKey}`);
         return raw ? [String(raw)] : [];
@@ -477,16 +453,122 @@
 
     function isFavoriteTeam(leagueKey, teamId) {
       if (!teamId) return false;
-      const list = state.favorites[leagueKey] || [];
-      return list.includes(String(teamId));
+      return (state.favorites[leagueKey] || []).includes(String(teamId));
     }
 
-    function getLocalTodayIso() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, '0');
-      const d = String(now.getDate()).padStart(2, '0');
-      return `${y}-${m}-${d}`;
+    const state = {
+      league: 'nba',
+      currentView: 'scores',
+      previousView: 'scores',
+      selectedDate: getLocalTodayIso(),
+      selectedNflWeekId: null,
+      selectedTeamId: 'ALL',
+      teamScheduleFilter: 'ALL',
+      activeConference: 'Eastern',
+      activeGameId: null,
+      activeBoxTab: 'stats',
+      activeBoxTeamIdx: 0,
+      activeBoxData: null,
+      teams: [],
+      events: [],
+      standingsData: [],
+      teamScheduleEvents: [],
+      autoRefresh: true,
+      refreshTimer: null,
+      favorites: {
+        nba: loadFavoriteTeams('nba'),
+        nfl: loadFavoriteTeams('nfl')
+      }
+    };
+
+    let isRestoringFromHash = false;
+
+    function syncUrlHash() {
+      if (isRestoringFromHash) return;
+      let hash = `#${state.league}/${state.currentView}`;
+      if (state.currentView === 'scores') {
+        if (state.league === 'nba' && state.selectedDate) {
+          hash += `/${state.selectedDate}`;
+        } else if (state.league === 'nfl' && state.selectedNflWeekId) {
+          hash += `/${state.selectedNflWeekId}`;
+        }
+      } else if (state.currentView === 'standings') {
+        hash += `/${encodeURIComponent(state.activeConference)}`;
+      } else if (state.currentView === 'teamSchedule' && state.selectedTeamId && state.selectedTeamId !== 'ALL') {
+        hash += `/${state.selectedTeamId}`;
+      } else if (state.currentView === 'boxScore' && state.activeGameId) {
+        hash += `/${state.activeGameId}/${state.activeBoxTab || 'stats'}`;
+      }
+      if (window.location.hash !== hash) {
+        history.replaceState(null, '', hash);
+      }
+    }
+
+    function restoreStateFromHash() {
+      const raw = (window.location.hash || '').replace(/^#/, '');
+      if (!raw) return false;
+      const parts = raw.split('/').map(p => decodeURIComponent(p));
+      const [leagueKey, view, arg1, arg2] = parts;
+      if (leagueKey !== 'nba' && leagueKey !== 'nfl') return false;
+
+      isRestoringFromHash = true;
+      try {
+        state.league = leagueKey;
+        const isNba = leagueKey === 'nba';
+
+        document.getElementById('brandLeagueLabel').textContent = isNba ? 'NBA' : 'NFL';
+        document.getElementById('brandLeagueLabel').className = isNba ? 'text-orange-500' : 'text-emerald-500';
+        document.getElementById('brandIconNba').classList.toggle('hidden', !isNba);
+        document.getElementById('brandIconNfl').classList.toggle('hidden', isNba);
+
+        document.getElementById('leagueNbaBtn').className = isNba
+          ? 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all bg-orange-600 text-white shadow-sm'
+          : 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all text-slate-400 hover:text-white';
+        document.getElementById('leagueNflBtn').className = !isNba
+          ? 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all bg-emerald-600 text-white shadow-sm'
+          : 'px-3 py-1 rounded-lg text-xs font-extrabold tracking-wide transition-all text-slate-400 hover:text-white';
+
+        document.getElementById('nbaDateControls').classList.toggle('hidden', !isNba);
+        document.getElementById('nflWeekControls').classList.toggle('hidden', isNba);
+        document.getElementById('navTabScoresLabel').textContent = isNba ? 'Daily Slate' : 'Weekly Slate';
+
+        state.teams = [...(FALLBACK_TEAMS[leagueKey] || [])];
+        state.activeConference = LEAGUE_CONFIG[leagueKey].conferences[0];
+        if (!isNba) populateNflWeekControls();
+
+        if (view === 'standings') {
+          if (arg1) state.activeConference = arg1;
+          populateGlobalTeamDropdown();
+          renderConferenceTabs();
+          switchPrimaryTab('standings');
+        } else if (view === 'teamSchedule' && arg1) {
+          state.selectedTeamId = arg1;
+          populateGlobalTeamDropdown();
+          renderConferenceTabs();
+          switchPrimaryTab('teamSchedule');
+          loadTeamSchedule(arg1);
+        } else if (view === 'boxScore' && arg1) {
+          state.activeBoxTab = (arg2 === 'pbp') ? 'pbp' : 'stats';
+          populateGlobalTeamDropdown();
+          renderConferenceTabs();
+          openBoxScore(arg1);
+        } else {
+          if (isNba && arg1 && /^\d{4}-\d{2}-\d{2}$/.test(arg1)) {
+            state.selectedDate = arg1;
+          } else if (!isNba && arg1) {
+            state.selectedNflWeekId = arg1;
+          }
+          const dp = document.getElementById('datePickerInput');
+          if (dp) dp.value = state.selectedDate;
+          populateGlobalTeamDropdown();
+          renderConferenceTabs();
+          switchPrimaryTab('scores');
+        }
+        fetchTeamsList();
+        return true;
+      } finally {
+        isRestoringFromHash = false;
+      }
     }
 
     function setLeague(leagueKey) {
@@ -606,6 +688,7 @@
       state.activeConference = conf;
       renderConferenceTabs();
       renderStandingsTable();
+      syncUrlHash();
     }
 
     function switchPrimaryTab(tabName) {
@@ -636,6 +719,7 @@
       } else if (tabName === 'standings') {
         loadStandings();
       }
+      syncUrlHash();
     }
 
     async function loadScoreboard() {
@@ -1085,6 +1169,7 @@
 
     function setBoxScoreTab(tab) {
       state.activeBoxTab = tab;
+      syncUrlHash();
       if (state.activeBoxData) {
         renderBoxScoreSheet(state.activeBoxData);
       }
@@ -1371,18 +1456,21 @@
       const day = String(d.getDate()).padStart(2, '0');
       state.selectedDate = `${y}-${m}-${day}`;
       document.getElementById('datePickerInput').value = state.selectedDate;
+      syncUrlHash();
       loadScoreboard();
     }
 
     function handleDateInput(val) {
       if (!val) return;
       state.selectedDate = val;
+      syncUrlHash();
       loadScoreboard();
     }
 
     function jumpToToday() {
       state.selectedDate = getLocalTodayIso();
       document.getElementById('datePickerInput').value = state.selectedDate;
+      syncUrlHash();
       loadScoreboard();
     }
 
@@ -1391,16 +1479,19 @@
       const idx = Math.max(0, weeks.findIndex(w => w.id === state.selectedNflWeekId));
       const next = weeks[Math.min(weeks.length - 1, Math.max(0, idx + delta))];
       state.selectedNflWeekId = next.id;
+      syncUrlHash();
       loadScoreboard();
     }
 
     function handleNflWeekChange(val) {
       state.selectedNflWeekId = val;
+      syncUrlHash();
       loadScoreboard();
     }
 
     function jumpToCurrentNflWeek() {
       state.selectedNflWeekId = null;
+      syncUrlHash();
       loadScoreboard();
     }
 
@@ -1435,12 +1526,20 @@
       setupPwaAssets();
       const dp = document.getElementById('datePickerInput');
       if (dp) dp.value = state.selectedDate;
-      state.teams = [...FALLBACK_TEAMS.nba];
-      populateGlobalTeamDropdown();
-      renderConferenceTabs();
-      loadScoreboard();
-      fetchTeamsList();
+
+      if (!restoreStateFromHash()) {
+        state.teams = [...FALLBACK_TEAMS.nba];
+        populateGlobalTeamDropdown();
+        renderConferenceTabs();
+        loadScoreboard();
+        fetchTeamsList();
+        syncUrlHash();
+      }
       startLivePolling();
+    });
+
+    window.addEventListener('hashchange', () => {
+      restoreStateFromHash();
     });
   </script>
 </body>
